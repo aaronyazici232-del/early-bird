@@ -1,0 +1,5 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Early Bird</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:linear-gradient(#ff8f6b,#ffcf4a 60%,#5b3627 60.2%,#3b221b);color:#fff6df;font:800 18px/1.4 system-ui,sans-serif;padding:24px;box-sizing:border-box}h1{margin:0;font-size:44px;line-height:1;color:#2a1820}canvas{width:220px;height:220px}</style></head>
+<body><h1>Early Bird</h1><canvas id="c" width="660" height="660"></canvas><p>The eggs are still hatching.<br>Come back in a bit.</p>
+<script type="module">import { hen } from './js/art/hen.js'; const g = document.getElementById('c').getContext('2d'); g.scale(6.6, 6.6); g.translate(50, 50); hen.portrait(g, { tier: 0, spec: -1, t: 0, atk: 0 });</script></body></html>
