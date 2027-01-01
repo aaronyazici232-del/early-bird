@@ -58,12 +58,12 @@ export class Menus {
   }
   join(p) { this.msg = el('p.msg'); this.page('Join the game', () => { history.replaceState(null, '', location.pathname); this.app.go('title'); }, [el('div.card.mid', [el('p', 'You are invited to room'), el('div.bigcode', p.code)]), this.who(), this.msg], B('.go.huge', 'next', 'Join the game', () => this.enter(p.code), { id: 'm-join' })); }
   busy(t) { if (this.msg?.isConnected) { clear(this.msg); if (t) add(this.msg, [el('i.spin'), t]); } for (const b of this.root.querySelectorAll('.btn')) b.disabled = !!t; }
-  async host() { if (!this.needName()) return; this.say('open'); this.busy('Calling the birds...'); try { await this.app.host(); } catch (e) { this.fail(e); } }
+  async host() { if (!this.needName()) return; this.say('open'); this.busy('Calling the birds...'); try { if (await Promise.race([window.EB_CHECK?.(), new Promise((r) => setTimeout(r, 2500))])) return; await this.app.host(); } catch (e) { this.fail(e); } }
   async enter(code) {                                          // the first phone may be busy sending the link, so keep knocking for a while
     if (!this.needName()) return; this.say('open'); const scr = this.name, t0 = Date.now(); this.busy('Looking for room ' + code + '...');
     for (;;) { try { await this.app.join(code); history.replaceState(null, '', location.pathname); return; } catch (e) { if (this.name !== scr) return; if (e?.reason !== 'notfound' || Date.now() - t0 > 45000) { this.fail(e); return; } history.replaceState(null, '', location.pathname + location.search + '#' + code); if (await window.EB_CHECK?.()) return; this.busy('Nobody answers yet. The first phone needs the game open...'); await new Promise((r) => setTimeout(r, 400)); if (this.name !== scr) return; } }
   }
-  fail(e) { if (!this.msg?.isConnected) return; this.busy(''); this.say('error'); this.msg.textContent = { offline: 'No connection. Check your internet and try again.', notfound: 'Nobody answered. Check the five letters, and keep the game open on the first phone.', full: 'That room is full.' }[e?.reason] || 'That did not work. Try once more.'; if (!e?.reason) console.warn(e); }
+  fail(e) { if (!this.msg?.isConnected) return; this.busy(''); this.say('error'); this.msg.textContent = { offline: 'No connection. Check your internet and try again.', notfound: 'Nobody answered. Check the five letters, and keep the game open on the first phone. Still nothing? Reload the page on both phones.', full: 'That room is full.' }[e?.reason] || 'That did not work. Try once more.'; if (!e?.reason) console.warn(e); }
 
   link(code) { return location.origin + location.pathname.replace(/index\.html$/, '') + '#' + code; }
   lobby(l) {
