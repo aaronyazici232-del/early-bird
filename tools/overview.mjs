@@ -1,0 +1,10 @@
+// One picture of the four maps, the nest and the icons, to judge the set at a glance.  node tools/overview.mjs out/overview.png
+import { createCanvas } from '@napi-rs/canvas'; import fs from 'node:fs';
+import * as sa from '../js/art/scenery_a.js'; import * as sb from '../js/art/scenery_b.js'; import * as N from '../js/art/nest.js'; import { MAPS, W, H } from '../js/maps.js'; import { geo } from '../js/sim.js';
+const S = { backyard: sa.backyard, dunes: sa.dunes, plaza: sb.plaza, valley: sb.valley }, k = 0.58, c = createCanvas(4 * (640 * k + 8) + 8, 800 * k + 170), g = c.getContext('2d'); g.fillStyle = '#3b221b'; g.fillRect(0, 0, c.width, c.height);
+const iso = (w, h, fn, n) => { const q = createCanvas(w, h), x = q.getContext('2d'); try { fn(x); } catch (e) { console.log('FAIL', n, e.stack.split('\n').slice(0, 5).join(' | ')); } return q; };
+Object.keys(S).forEach((id, i) => { const m = MAPS[id]; g.drawImage(iso(640 * k, 800 * k, (x) => { x.scale(k, k); x.fillStyle = '#f0f'; x.fillRect(0, 0, W, H); const t = performance.now(); S[id].ground(x, geo(id), W, H); console.log(id, 'ground', (performance.now() - t) | 0, 'ms'); }, id + ' ground'), 8 + i * (640 * k + 8), 8); g.drawImage(iso(640 * k, 800 * k, (x) => { x.scale(k, k); for (const L of m.lanes) { x.save(); x.translate(L.pts[0][0], L.pts[0][1]); S[id].hole(x, { color: L.color, t: 0 }); x.restore(); } x.translate(m.nest.x, m.nest.y); N.nest(x, { hp: 1, lvl: i, t: 0, atk: 0, look: -1.57 }); }, id + ' hole/nest'), 8 + i * (640 * k + 8), 8); });
+let x = 8; const cell = (fn, n) => { g.drawImage(iso(116, 130, (q) => { q.translate(58, 65); fn(q); }, n), x, 800 * k + 24); x += 120; };
+for (const mood of ['happy', 'angry', 'sad', 'worried']) cell((q) => N.robinPortrait(q, { mood }), 'robin ' + mood); cell((q) => N.eggIcon(q), 'egg'); cell((q) => N.nestIcon(q), 'nesticon');
+for (const hp of [1, 0.7, 0.4, 0.1]) cell((q) => N.nest(q, { hp, lvl: hp === 1 ? 4 : 0, t: 0.5, atk: hp === 0.7 ? 1 : 0, look: 0.6 }), 'nest ' + hp);
+fs.writeFileSync(process.argv[2] || 'out/overview.png', c.toBuffer('image/png'));

@@ -1,5 +1,31 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Early Bird</title><meta name="viewport" content="width=device-width, initial-scale=1">
-<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;background:linear-gradient(#ff8f6b,#ffcf4a 60%,#5b3627 60.2%,#3b221b);color:#fff6df;font:800 18px/1.4 system-ui,sans-serif;padding:24px;box-sizing:border-box}h1{margin:0;font-size:44px;line-height:1;color:#2a1820}canvas{width:220px;height:220px}</style></head>
-<body><h1>Early Bird</h1><canvas id="c" width="660" height="660"></canvas><p>The eggs are still hatching.<br>Come back in a bit.</p>
-<script type="module">import { hen } from './js/art/hen.js'; const g = document.getElementById('c').getContext('2d'); g.scale(6.6, 6.6); g.translate(50, 50); hen.portrait(g, { tier: 0, spec: -1, t: 0, atk: 0 });</script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Early Bird</title>
+<meta name="eb-build" content="dev">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Birds against worms. A multiplayer tower defense for the whole family, right in your phone's browser.">
+<meta name="theme-color" content="#3b221b">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Early Bird"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icons/favicon-48.png"><link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta property="og:title" content="Early Bird"><meta property="og:description" content="Birds against worms. Play it together on your phones, iPhone or Samsung."><meta property="og:type" content="website"><meta property="og:image" content="https://aaronyazici232-del.github.io/early-bird/icons/share.png"><meta property="og:url" content="https://aaronyazici232-del.github.io/early-bird/"><meta name="twitter:card" content="summary_large_image">
+<style>#boot{position:absolute;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:14px;background:linear-gradient(#ff8f6b,#ffd27f);font:800 18px system-ui,sans-serif;color:#2a1820;text-align:center}#boot i{width:62px;height:80px;border:5px solid #2a1820;border-radius:50% 50% 47% 47%/60% 60% 40% 40%;background:#63c8f2;transform-origin:50% 100%;animation:wob .5s infinite alternate ease-in-out}@keyframes wob{from{transform:rotate(-11deg)}to{transform:rotate(11deg)}}</style>
+<link rel="stylesheet" href="css/base.css"><link rel="stylesheet" href="css/menus.css"><link rel="stylesheet" href="css/hud.css">
+</head>
+<body>
+<div id="boot"><i></i><span id="bootmsg">Hatching...</span></div>
+<div id="app">
+  <div id="match" class="hide"><div id="hudtop"></div><div id="stage"><canvas id="board"></canvas></div><div id="hudbottom"></div><div id="hudover"></div></div>
+  <div id="menus"></div>
+  <div id="toasts" aria-live="polite"></div>
+</div>
+<script>
+// Old phones and broken connections get a sentence instead of an endless egg. New versions load by themselves.
+window.addEventListener('error', function (e) { var b = document.getElementById('bootmsg'); if (b) b.textContent = 'Could not start. Please update your browser, or reload the page.'; }, true);
+(function () { var mine = document.querySelector('meta[name=eb-build]').content; window.EB_BUILD = mine; window.EB_CHECK = function () { if (mine === 'dev' || !window.fetch) return Promise.resolve(false); return fetch('version.json', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (v) { if (!v.build || v.build === mine || location.search === '?v=' + v.build) return false; location.replace(location.pathname + '?v=' + v.build + location.hash); return true; }).catch(function () { return false; }); }; window.EB_CHECK(); })();
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

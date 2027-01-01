@@ -1,0 +1,15 @@
+{
+  "name": "early-bird",
+  "version": "1.0.0",
+  "description": "Birds against worms, a multiplayer tower defense for phones",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "test": "node test/net.test.mjs",
+    "lab": "node tools/lab.mjs",
+    "deploy": "tools/deploy.sh"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "1.2.1"
+  }
+}
