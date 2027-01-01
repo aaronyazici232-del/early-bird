@@ -297,7 +297,7 @@ export class Net {
     let p = this.peers.get(id);
     if (!p) {
       if (this.peers.size > 60) { let old = null; for (const [i, q] of this.peers) if (!this.player(i) && (!old || q.t < old[1].t)) old = [i, q]; if (old) this.peers.delete(old[0]); }
-      this.peers.set(id, (p = { t: 0, boot: 0, hi: 0, had: new Set(), e: 0, h: '', n: -1, heard: -1e9, z: false }));
+      this.peers.set(id, (p = { t: 0, boot: 0, hi: 0, had: new Set(), e: 0, h: '', n: -1, heard: -1e9, told: -1e9, z: false }));
     }
     if (boot < p.boot) return false; if (boot > p.boot) { p.boot = boot; p.hi = 0; p.had.clear(); p.e = 0; p.z = false; }
     if (n <= p.hi - 400 || p.had.has(n)) return false; p.had.add(n); if (n > p.hi) p.hi = n;
@@ -335,7 +335,7 @@ export class Net {
   lobbySoon(now) { this.lobbyAt = Math.min(this.lobbyAt, Math.max(now, this.lobbySaid + 150)); }
   sayLobby(now) {
     this.lobbySaid = now; this.lobbyAt = now + (this.burst > 0 ? 150 : BEAT); if (this.burst > 0) this.burst--;
-    const d = { l: this.lobby, r: this.rev }, m = this.match, x = this.x;
+    const d = { l: this.lobby, r: this.rev, f: this.followers(now) }, m = this.match, x = this.x;
     if (this.asked.size) { d.x = [...this.asked.keys()].slice(0, 16); for (const k of d.x) { const c = this.asked.get(k) - 1; if (c > 0) this.asked.set(k, c); else this.asked.delete(k); } }
     if (m) { if (this.playing) { d.m = { id: m.id, seed: m.seed, cfg: m.cfg, players: m.players, g: x.segs, p: x.pz, n: m.newest }; if (x.gather) d.g = m.have; } else d.o = [m.id, m.newest]; }
     this.send('L', d);
@@ -412,14 +412,15 @@ export class Net {
     if (l.epoch === cur.epoch) {
       if (from === cur.host) { if (d.r < this.rev) return; }
       else { const at = (id) => { const i = cur.players.findIndex((p) => p.id === id); return i < 0 ? 99 : i; }; if (at(from) >= at(cur.host)) { if (this.isHost) this.lobbySoon(now); return; } }   // two took over at once: first in the list wins
-    } else if (!this.accept(from, l, now)) return;
+    } else if (!this.accept(from, l, now, isInt(d.f, 0, MAX_PLAYERS) ? d.f : 0)) return;
     if (this.gone?.id === from && n > this.gone.n) this.gone = null; this.adopt(l, d, info, now);
   }
-  accept(from, l, now) {                                                                                                // a higher epoch wins, but a phone that was cut off must not steal a running game
+  followers(now) { return this.lobby.players.filter((p) => { const q = this.peers.get(p.id); return !p.bot && p.id !== this.me && q && q.h === this.me && now - q.told < AWAY; }).length; }   // by their last heartbeat, which says whom they follow
+  accept(from, l, now, theirs) {                                                                                                // a higher epoch wins, but a phone that was cut off must not steal a running game
     if (this.isHost) {
       if (now < this.doubt || !this.okSince) return true; if (!this.player(from)) return false;                         // never somebody who is not even in the room
-      const mine = this.lobby.players.filter((p) => { const q = this.peers.get(p.id); return !p.bot && q && p.id !== this.me && p.id !== from && now - q.t < 2500 && q.e <= this.lobby.epoch; }).length, theirs = l.players.filter((p) => !p.bot && p.on && p.id !== from && p.id !== this.me).length;
-      this.stood = this.stood.filter((t) => now - t < 10000); if (!mine || mine < theirs || this.stood.length > 1) return true;
+      const at = (id) => this.lobby.players.findIndex((p) => p.id === id), mine = this.followers(now); this.stood = this.stood.filter((t) => now - t < 10000);   // the room fell apart and is whole again: the bigger half goes on
+      if (!mine || mine < theirs || (mine === theirs && at(from) < at(this.me)) || this.stood.length > 1) return true;
       this.stood.push(now); this.lobby.epoch = l.epoch + 1; if (this.playing && !this.x.gather) this.x.segs.push([this.lobby.epoch, this.match.have + 1, this.me]); this.commit(now, 3); return false;
     }
     const h = this.peers.get(this.lobby.host); if (this.gone || from === this.lobby.host || !h || now - h.t > 2500 || h.e >= l.epoch) return true;
@@ -443,7 +444,7 @@ export class Net {
   beat(now, asleep) { const h = this.peers.get(this.lobby.host); this.beatAt = now + (this.quiet > 1800 ? 500 : BEAT); this.send('b', { e: this.lobby.epoch, h: this.lobby.host, m: this.match?.id || '', n: this.match ? this.match.have : -1, a: Math.round(clamp(now - (h ? h.t : -1e9), 0, 99999)), z: asleep ? 1 : 0 }); }
   onBeat(from, d, now) {
     const p = this.peers.get(from), l = this.lobby; if (!isInt(d.e, 1, 1e6) || !isId(d.h) || !isInt(d.n, -1, MAX_TURNS) || !isInt(d.a, 0, 99999)) return;
-    p.e = d.e; p.h = d.h; p.n = d.m === this.match?.id ? d.n : -1; p.heard = now - d.a; p.z = !!d.z;
+    p.told = now; p.e = d.e; p.h = d.h; p.n = d.m === this.match?.id ? d.n : -1; p.heard = now - d.a; p.z = !!d.z;
     if (d.e > l.epoch) this.askLobby(now); else if (this.isHost && (d.e < l.epoch || d.h !== this.me || d.a > 1500 || !this.player(from))) this.lobbySoon(now);
   }
 
@@ -466,7 +467,7 @@ export class Net {
     const l = this.lobby, m = this.match, x = this.x; if (now < x.gather && !this.others().every((p) => { const q = this.peers.get(p.id); return q && q.e === l.epoch && q.n <= m.have; })) return;
     x.gather = 0; m.turns.length = m.have + 1; m.newest = m.have; x.segs.push([l.epoch, m.have + 1, this.me]); x.turnAt = now + TURN; x.queue = m.players.map(() => []); x.last = m.players.map(() => 0);
     for (const t of m.turns) if (t) for (const e of t) if (e[2] > x.last[e[0]]) x.last[e[0]] = e[2];
-    for (const q of x.mine) if (q.t < 0) this.take(m.me, q.n, q.c, 80); x.mine = []; this.commit(now, 3);
+    for (const q of x.mine) if (q.t < 0) this.take(m.me, q.n, q.c, 120); x.mine = []; this.commit(now, 3);
   }
 
   // ---------------------------------------------------------------- the match
@@ -542,7 +543,7 @@ export class Net {
     const m = this.match, x = this.x, now = this.now(), c = this.state === 'in' && this.playing && m.me >= 0 && cleanCmd(cmd); if (!c) return false;
     x.num = Math.max(x.num + 1, Math.floor((Date.now() - 1767225600000) / 100), 1);                                     // keeps growing over a page reload
     for (let n = m.have; n > m.have - 50 && n >= 0; n--) if (m.turns[n]) for (const e of m.turns[n]) if (e[0] === m.me && e[2] >= x.num) x.num = e[2] + 1;
-    if (this.isHost && !x.gather) return this.take(m.me, x.num, c, 60); if (x.mine.filter((q) => q.t < 0).length > 60) return false;
+    if (this.isHost && !x.gather) return this.take(m.me, x.num, c, 120); if (x.mine.filter((q) => q.t < 0).length >= 120) return false;
     x.mine.push({ n: x.num, c, t: -1 }); if (now - x.sentAt < 40) x.cmdAt = Math.min(x.cmdAt, x.sentAt + 40); else { x.sentAt = now; queueMicrotask(() => this.flush(now)); } return true;   // at once, but a finger that drags does not send 60 messages a second
   }
   flush(now) { const x = this.x, l = x.mine.filter((q) => q.t < 0).slice(0, CMDS); x.sentAt = now; x.cmdAt = now + AGAIN; if (l.length && this.state === 'in' && !this.isHost) this.send('c', { m: this.match.id, l: l.map((q) => [q.n, q.c]) }); }
@@ -650,7 +651,8 @@ export class Playback {
     if (!this.late.length || Math.abs(at - this.base) > 700) { this.late = []; this.seen = m.have - 1; }                 // first turns, or the match was held for a while: new rhythm
     for (let n = m.have - this.seen > LAP ? m.have : this.seen + 1; n <= m.have; n++) this.late.push(now - n * TURN);
     this.seen = m.have; if (this.late.length > 80) this.late.splice(0, this.late.length - 80);
+    const moved = this.late.length > 10 && Math.min(...this.late.slice(-10)) - Math.min(...this.late) > 150; if (moved) this.late = this.late.slice(-10);   // ten in a row are late: the rhythm itself has shifted (new host, other route)
     const s = this.late.slice().sort((a, b) => a - b); this.base = s[0]; const need = clamp(s[Math.floor((s.length - 1) * 0.95)] - s[0] + 20, this.net.isHost ? 35 : 70, 3 * TURN);
-    this.buf += (need - this.buf) * (need > this.buf ? 0.35 : 0.03);
+    this.buf = moved ? need : this.buf + (need - this.buf) * (need > this.buf ? 0.35 : 0.03);
   }
 }

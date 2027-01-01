@@ -147,7 +147,7 @@ export class Sim {
         const x = Math.round(c.x), y = Math.round(c.y); if (!this.canPlace(x, y) || !buy(B.cost)) return false;
         const id = st.nid++, a = rand(st) * 6.28;
         st.B.push({ id, o: pi, t: c.t, t2: '', x, y, hp: B.hp, mx: B.hp, sh: 0, tier: 0, spec: -1, spec2: -1, hy: 0, mega: 0, tg: B.tg || 0, cds: [], ring: new Array(SLOTS).fill(0), inv: B.cost, hs: 0, song: 0, ven: 0, hl: 0, bst: 0, at: -99, lx: cos(a), ly: sin(a), px: x, py: y, fx: 1, fy: 0, kills: 0, cp: 0 });
-        this.refresh(); this.emit({ e: 'place', b: id, x, y, type: c.t }); return true;
+        this.refresh(); this.emit({ e: 'place', b: id, x, y, type: c.t, by: pi }); return true;
       }
       if (c.k === 'up' && mine) {
         const spec = c.s === 1 ? 1 : 0, u = nextUpgrade(b, spec); if (!u) return false;
@@ -155,7 +155,7 @@ export class Sim {
         if (!buy(u.c)) return false;
         b.inv += u.c;
         if (b.t2) b.hy++; else { if (b.tier === 2) b.spec = spec; b.tier++; }
-        this.refresh(); this.emit({ e: 'up', b: b.id, x: b.x, y: b.y, tier: b.t2 ? 3 : b.tier, spec: b.spec, dino: !b.t2 && b.tier === 5, type: b.t });
+        this.refresh(); this.emit({ e: 'up', b: b.id, x: b.x, y: b.y, tier: b.t2 ? 3 : b.tier, spec: b.spec, dino: !b.t2 && b.tier === 5, type: b.t, by: pi });
         if (!b.t2 && b.tier === 5) this.roar(b, 150, 1.6, 60);
         return true;
       }
@@ -165,7 +165,7 @@ export class Sim {
       if (c.k === 'fuse' && mine) {
         const q = this.birds.get(c.c); if (!this.canFuse(b, q) || !buy(FUSE_COST)) return false;
         this.dropBird(q); b.t2 = q.t; b.spec2 = q.spec; b.tier = 3; b.hy = 0; b.inv += q.inv + FUSE_COST; b.cds = []; b.mx = 0; b.hp = 0; b.kills += q.kills;
-        this.refresh(); b.hp = b.mx; this.emit({ e: 'fuse', x: b.x, y: b.y, a: b.t, b: b.t2, x2: q.x, y2: q.y }); return true;
+        this.refresh(); b.hp = b.mx; this.emit({ e: 'fuse', x: b.x, y: b.y, a: b.t, b: b.t2, x2: q.x, y2: q.y, by: pi }); return true;
       }
       if (c.k === 'mega' && mine) {
         const q = this.birds.get(c.c); if (!this.canMega(b, q) || !buy(BIRDS[b.t].mega.c)) return false;
@@ -352,7 +352,7 @@ export class Sim {
   }
   money() {
     const st = this.st, t = st.tick, pr = this.prog, P = st.P;
-    for (const p of P) { const a = (p.side === 'birds' ? R.trickleBirds : st.ot ? 0 : R.trickleWorms) * p.sh * p.hc * st.pace * DT; p.cash += a; p.st.earned += a; }
+    for (const p of P) { const a = (p.side === 'birds' ? R.trickleBirds : st.ot ? 0 : R.trickleWorms) * (1 + R.grow * pr * pr) * p.sh * p.hc * st.pace * DT; p.cash += a; p.st.earned += a; }
     if (st.rain > 0) { st.rain--; if (st.rain === 0) this.emit({ e: 'rain', on: false }); else if (t % 10 === 0) for (const w of st.Wm) if (!w.dead && w.m !== RIDE && w.bur <= t) this.element(w, 'water', 0.8, 0, -1); }
     if (t >= st.nextRain && !st.ot) {
       st.nextRain += T(R.rainEvery); st.rain = T(R.rainFor); st.rains++; this.emit({ e: 'rain', on: true });

@@ -51,7 +51,7 @@ class App {
   }
   get sim() { return this.match?.sim || null; } get me() { return this.match ? this.match.me : -1; } get online() { return !!this.match?.online; }
   saveSettings(p) { Object.assign(this.settings, p); store.set(this.settings); audio.settings.set?.({ music: this.settings.music, sfx: this.settings.sfx }); if (p && 'quality' in p) this.applyQuality(); }
-  applyQuality() { const q = this.settings.quality; this.board.setQuality(q === 'auto' ? (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 ? 1 : 2) : +q); }
+  applyQuality() { const q = this.settings.quality; const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent); this.board.setQuality(q === 'auto' ? (!apple && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4 ? 1 : 2) : +q); }
   toast(text, kind = '') { const n = el('div.toast' + (kind ? '.' + kind : ''), text); $('toasts').append(n); setTimeout(() => n.classList.add('out'), 2600); setTimeout(() => n.remove(), 3000); while ($('toasts').children.length > 3) $('toasts').firstChild.remove(); }
   go(screen, params) { this.screen = screen; if (screen === 'match') this.menus.hide(); else this.menus.show(screen, params || {}); }
 
