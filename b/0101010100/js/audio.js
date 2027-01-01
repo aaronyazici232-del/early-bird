@@ -853,6 +853,8 @@ const ON = {
   loan(s, e, x, o) { s.say('loan', x, o.mine ? 0 : -4); if (o.mine) s.say('cash', x, 0, 1, 0.95); },
   overtime(s) { s.say('overtime', 320); },
   quake(s, e, x) { s.say('quake', x); },
+  wake(s) { s.say('quake', 320, 0, 0.8); s.say('thunder', 320); },
+  home(s, e, x) { s.say('burp', x, 0, 1, 1.9); },
   steal(s, e, x, o) { s.say('steal', x, o.mine ? 0 : -3); if (o.mine) s.money(e.cash, x); },
   gift(s, e, x) { s.say('gift', x); },
   emote(s, e, x, o) { s.say('emote', x, o.mine ? 0 : -1, 1, 0, 0, e.k | 0); },

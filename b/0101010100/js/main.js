@@ -75,7 +75,9 @@ class App {
   resume() { const k = this.kept(); if (!k) return this.go('title'); this.lastLocal = k.last; const m = new Match(this, { online: false, ...k.o }); this.begin(m); m.restore({ turn: k.tick / 2, json: k.json }); this.pause(true); this.hud.paused(); }
   endMatch() { if (!this.match?.online) this.forget(); this.hud.stop(); $('match').classList.add('hide'); this.match = null; this.unlock(); }
   leave() { const on = this.online; this.endMatch(); if (on || this.net) { this.net?.leave(); this.net = null; } audio.music('menu'); this.go('title'); }
-  results() { const m = this.match; if (!m) return; const st = m.sim.st, r = { online: m.online, me: m.me, winner: st.over, why: st.why, map: m.map, len: m.len, time: st.tick / TPS, nest: st.nest.hp / st.nest.mx, land: st.land, players: m.players.map((p, i) => ({ name: p.name, side: p.side, color: p.color, bot: p.bot, stats: st.P[i].st })) }; this.endMatch(); this.go('results', r); }
+  results() { const m = this.match; if (!m) return; const st = m.sim.st, r = { online: m.online, me: m.me, winner: st.over, why: st.why, map: m.map, len: m.len, time: st.tick / TPS, nest: st.nest.hp / st.nest.mx, land: st.land, players: m.players.map((p, i) => ({ name: p.name, side: p.side, color: p.color, bot: p.bot, stats: st.P[i].st })) };
+    if (!m.online && m.me >= 0 && st.over === m.side()) { const l = this.lastLocal?.level ?? 1, b = (this.settings.beat || []).slice(); if (!b[l]) { b[l] = 1; r.beat = l; this.saveSettings({ beat: b }); } }
+    this.endMatch(); this.go('results', r); }
   rematch(swap) { const l = this.lastLocal; if (l) this.startLocal({ ...l, side: swap ? (l.side === 'birds' ? 'worms' : 'birds') : l.side, seed: undefined }); }
   pause(on) { const m = this.match; if (!m) return; if (m.online) this.net.pause(on); else m.paused = on; }
 
