@@ -35,19 +35,21 @@ export function pathDist(g, x, y) {
   return Math.sqrt(m);
 }
 
+// computer worms that face people are thinner on the easy levels
+function softer(ps) { let l = 3; for (const p of ps) if (p.side === 'worms') l = p.bot ? Math.min(l, clamp(p.level | 0, 0, 3)) : 3; for (const p of ps) { if (p.side === 'worms' && !p.bot) return 1; } return ps.some((p) => p.side === 'birds' && !p.bot) ? R.softWorms[l] : 1; }
 function fresh(cfg) {
   const len = clamp(+cfg.len || 8, 2, 30), nb = cfg.players.filter((p) => p.side === 'birds').length || 1, nw = cfg.players.filter((p) => p.side === 'worms').length || 1;
-  const F = 1 + R.teamScale * (Math.max(nb, nw) - 1), pace = clamp(8 / len, 0.7, 1.7);
+  const F = 1 + R.teamScale * (Math.max(nb, nw) - 1), Fb = (nb < nw ? 1 + (F - 1) * R.solo.birds : F) * (1 + R.crew.birds * Math.max(0, nb - nw)), pace = clamp(8 / len, 0.7, 1.7);
   const st = {
-    v: 1, map: cfg.map, seed: cfg.seed | 0, rng: (cfg.seed | 0) ^ 0x5bd1e995, tick: 0, nid: 1, len: T(len * 60), F, pace, wp: 1 + (pace - 1) * R.wormPace, gang: 1 + R.gang * (nw - 1), ot: 0, over: '', why: '', endT: 0,
-    nest: { hp: 0, mx: 0, lvl: 0, cd: 0, at: -99, lx: 0, ly: -1 }, land: 0, loan: 0, brokeT: 0, rain: 0, rains: 0, nextRain: T(R.rainEvery),
+    v: 1, map: cfg.map, seed: cfg.seed | 0, rng: (cfg.seed | 0) ^ 0x5bd1e995, tick: 0, nid: 1, len: T(len * 60), F, pace, wp: 1 + (pace - 1) * R.wormPace[pace > 1 ? 1 : 0], gang: (1 + R.gang * (Fb * Math.sqrt(Fb) - 1)) * softer(cfg.players), mix: 1 / (1 + R.mix * (nb - 1)), ot: 0, over: '', why: '', endT: 0,
+    nest: { hp: 0, mx: 0, lvl: 0, cd: 0, at: -99, lx: 0, ly: -1 }, land: 0, full: 0, nf: 0, woke: 0, loan: 0, brokeT: 0, rain: 0, rains: 0, nextRain: T(R.rainEvery),
     P: [], B: [], Wm: [], S: [], Z: [], duo: [], strikes: [],
   };
   const g = geo(cfg.map);
   st.nest.hp = st.nest.mx = Math.round(R.nestHp * F * (g.map.nestHp || 1));
   for (const p of cfg.players) {
-    const mates = p.side === 'birds' ? nb : nw, share = (F / mates) * (1 + R.crew * Math.max(0, mates * 2 - nb - nw)), hc = p.bot ? R.handicap[clamp(p.level | 0, 0, 3)] : 1;
-    st.P.push({ side: p.side, name: String(p.name || '').slice(0, 14), color: p.color | 0, bot: p.bot ? 1 : 0, level: p.level | 0, sh: share, hc, cash: Math.round((p.side === 'birds' ? R.startBirds : R.startWorms) * share * hc), cd: {}, mut: { skin: 0, teeth: 0, slime: 0 }, rush: 0, q: [], out: [], sicB: 0, sicT: 0, st: { earned: 0, spent: 0, kills: 0, dmg: 0, eaten: 0, sent: 0, combo: 0, heal: 0, big: 0, stolen: 0 } });
+    const mates = p.side === 'birds' ? nb : nw, more = mates * 2 - nb - nw, share = ((more < 0 ? 1 + (F - 1) * R.solo[p.side] : F) / mates) * (1 + R.crew[p.side] * Math.max(0, more)), lv = clamp(p.level | 0, 0, 3), kind = p.bot && cfg.players.some((q) => q.side !== p.side && !q.bot), hc = p.bot ? (kind ? R.gentle[p.side] : R.handicap)[lv] : 1;
+    st.P.push({ side: p.side, name: String(p.name || '').slice(0, 14), color: p.color | 0, bot: p.bot ? 1 : 0, level: p.level | 0, sh: share, hc, cash: Math.round((p.side === 'birds' ? R.startBirds : R.startWorms) * share * hc * (kind ? R.slowStart[lv] : 1)), tum: 0, fed: 0, cd: {}, mut: { skin: 0, teeth: 0, slime: 0 }, rush: 0, q: [], out: [], sicB: 0, sicT: 0, st: { earned: 0, spent: 0, kills: 0, dmg: 0, eaten: 0, sent: 0, combo: 0, heal: 0, big: 0, stolen: 0 } });
   }
   return st;
 }
@@ -187,7 +189,7 @@ export class Sim {
     const ln = clamp(c.l | 0, 0, this.g.lanes.length - 1);
     if (c.k === 'send') {
       const Q = Object.hasOwn(WORMS, c.t) && WORMS[c.t]; if (!Q || Q.hidden) return false;
-      if (Q.free && (st.Wm.some((w) => w.o === pi && w.t === c.t) || p.out.some((o) => o.t === c.t))) return false;                     // one sandworm at a time
+      if (Q.free && (this.prog < R.wake || st.Wm.some((w) => w.o === pi && w.t === c.t) || p.out.some((o) => o.t === c.t))) return false;                     // one sandworm at a time
       const n = Q.free ? 1 : clamp(c.n | 0, 1, 10); let k = 0;
       while (k < n && p.out.length < 120 && buy(Q.cost)) { p.out.push({ t: c.t, l: ln, f: 0 }); k++; }
       return k > 0;
@@ -234,15 +236,15 @@ export class Sim {
   // ---------------------------------------------------------------- worms: birth, pain, death
   spawn(pi, t, ln, f, x, y, s) {
     const st = this.st, Q = WORMS[t], p = st.P[pi], L = this.g.lanes[ln], m = p.mut, has = (id) => (f >> BARRAGE.findIndex((b) => b.id === id)) & 1;
-    let hp = Q.hp * (1 + 0.2 * m.skin) * (0.85 + 0.75 * this.prog + R.tough * this.prog * this.prog) * st.gang; if (f && has('house')) hp *= 1.25;
+    const up = 1 + (Q.late || 0) * this.prog; let hp = Q.hp * up * (1 + 0.2 * m.skin) * (0.85 + 0.75 * this.prog + R.tough * this.prog * this.prog) * st.gang; if (f && has('house')) hp *= 1.25;
     let sp = Q.spd * (1 + 0.08 * m.slime) * (0.95 + rand(st) * 0.1); if (f && has('conga')) sp *= 1.2;
-    const w = { id: st.nid++, o: pi, t, l: ln, s: s ?? 0, off: (rand(st) - 0.5) * (PATH_W - Math.min(30, Q.r * 2)) * 0.8, x: x ?? L.X[0], y: y ?? L.Y[0], dx: 0, dy: 0, hp, mx: hp, sh: 0, sp, bi: 1 + 0.16 * m.teeth, m: PATH, b: 0, slot: 0, stay: 0, skip: [], ag: st.tick + 10, bt: 0, ab: st.tick + 20, e: [0, 0, 0, 0, 0, 0], bd: 0, pd: 0, frz: 0, stn: 0, cnf: 0, slo: 0, wk: 0, stp: 0, mk: 0, rev: 0, rage: 0, bur: 0, rx: 0, cp: 0, wait: 0, ride: 0, rid: 0, f: 0 };
+    const w = { id: st.nid++, o: pi, t, l: ln, s: s ?? 0, off: (rand(st) - 0.5) * (PATH_W - Math.min(30, Q.r * 2)) * 0.8, x: x ?? L.X[0], y: y ?? L.Y[0], dx: 0, dy: 0, hp, mx: hp, sh: 0, sp, bi: (1 + 0.16 * m.teeth) * up, m: PATH, b: 0, slot: 0, stay: 0, skip: [], ag: st.tick + 10, bt: 0, ab: st.tick + 20, e: [0, 0, 0, 0, 0, 0], bd: 0, pd: 0, frz: 0, stn: 0, cnf: 0, slo: 0, wk: 0, stp: 0, mk: 0, rev: 0, rage: 0, bur: 0, rx: 0, cp: 0, wait: 0, ride: 0, rid: 0, f: 0 };
     if (f) {
       if (has('silkroad')) w.sh = 14 + w.mx * 0.2;
       if (has('wormageddon')) w.rage = st.tick + T(8);
       if (has('choir') && t === 'earworm') w.f |= 1; if (has('health') && t === 'doc') w.f |= 2; if (has('boombox') && t === 'boomworm') w.f |= 4; if (has('trojan') && t === 'giga') w.f |= 8; if (has('tape') && t === 'tapeworm') w.f |= 16;
     }
-    if (Q.free) { w.m = FREE; w.hx = 0; w.hy = 1; w.tx = this.g.map.nest.x; w.ty = this.g.map.nest.y; w.au = 0; this.emit({ e: 'quake', x: w.x, y: w.y }); }
+    if (Q.free) { w.m = FREE; w.hx = 0; w.hy = 1; w.tx = this.g.map.nest.x; w.ty = this.g.map.nest.y; w.au = 0; w.end = st.tick + T(R.rampage); this.emit({ e: 'quake', x: w.x, y: w.y }); }
     st.Wm.push(w); this.worms.set(w.id, w); p.st.sent++; this.emit({ e: 'spawn', x: w.x, y: w.y, type: t, lane: ln, by: pi }); return w;
   }
   seen(w) { return !w.dead && w.m !== RIDE && w.bur <= this.st.tick && (!WORMS[w.t].sneak || w.rev > this.st.tick || w.m === CHEW || w.m === NEST); }
@@ -282,7 +284,7 @@ export class Sim {
     if (w.rid) this.untape(w);
     let cash = 0;
     if (o >= 0 || o === -2) {
-      cash = Q.cost * R.bounty; let bonus = 0, who = -1;
+      cash = Q.cost * R.bounty * (Q.snack || 1); let bonus = 0, who = -1;
       for (const b of st.B) { const s = this.stats.get(b.id); if (s && s.bonus > bonus && dist(b.x, b.y, w.x, w.y) < s.range) { bonus = s.bonus; who = b.o; } }
       if (who >= 0) this.pay(who, cash * bonus);
       if (o >= 0) { this.pay(o, cash); st.P[o].st.kills++; } else this.payBirds(cash);
@@ -301,14 +303,14 @@ export class Sim {
     if (i === FIRE) w.bd = Math.max(on ? w.bd : 0, dot || 5 + tier * 3); else if (i === POOP) w.pd = Math.max(w.pd * 0.6, dot || 4 + tier * 3);
   }
   react(rx, w, tier, o) {
-    const st = this.st, t = st.tick, k = 1 + 0.55 * tier, dmg = rx.dmg * k; w.rx = t + T(1.2);
+    const st = this.st, t = st.tick, k = 1 + 0.55 * tier, dmg = rx.dmg * k * st.mix; w.rx = t + T(1.2);
     const x = w.x, y = w.y; this.emit({ e: 'react', k: rx.id, x, y, r: rx.r || 40, by: o }); if (st.P[o]) st.P[o].st.combo++;
     const one = (q, full) => {
       if (rx.weak) q.wk = Math.max(q.wk, t + T(rx.weak)); if (rx.strip) q.stp = Math.max(q.stp, t + T(rx.strip)); if (rx.reveal) q.rev = Math.max(q.rev, t + T(rx.reveal)); if (rx.slow) q.slo = Math.max(q.slo, t + T(rx.slow));
       if (rx.freeze) this.freeze(q, rx.freeze); if (rx.stun) this.stun(q, rx.stun); if (rx.conf) this.confuse(q, rx.conf);
       if (rx.dot) { q.bd = Math.max(q.e[FIRE] > t ? q.bd : 0, rx.dot * k); q.e[FIRE] = t + T(3); }
       if (rx.spread && !full && q.rx <= t) { q.e[EI[rx.spread]] = Math.max(q.e[EI[rx.spread]], t + T(3)); q.pd = Math.max(q.pd, 5 * k); }
-      this.hurt(q, dmg * (full ? 1 : 0.8) + (rx.pct && full ? q.mx * rx.pct * (WORMS[q.t].big ? 0.4 : 1) : 0), o, 1, rx.id);
+      this.hurt(q, dmg * (full ? 1 : 0.8) + (rx.pct && full ? q.mx * rx.pct * st.mix * (WORMS[q.t].big ? 0.4 : 1) : 0), o, 1, rx.id);
     };
     if (rx.r) for (const q of st.Wm.slice()) if (q !== w && !q.dead && d2(x, y, q.x, q.y) < (rx.r + WORMS[q.t].r) * (rx.r + WORMS[q.t].r)) one(q, false);
     if (rx.chain) this.chain(w, rx.chain, dmg, 105, o, tier, null, true);
@@ -353,17 +355,19 @@ export class Sim {
   }
   money() {
     const st = this.st, t = st.tick, pr = this.prog, P = st.P;
+    if (!st.woke && pr >= R.wake && !st.ot) { st.woke = 1; this.emit({ e: 'wake' }); }
+    const dg = 1 - 1 / T(R.digest); st.full *= dg; st.nf *= dg; for (const p of P) p.tum *= dg;
     for (const p of P) { const a = (p.side === 'birds' ? R.trickleBirds : st.ot ? 0 : R.trickleWorms) * (1 + R.grow * pr * pr) * p.sh * p.hc * (p.side === 'birds' ? st.pace : st.wp) * DT; p.cash += a; p.st.earned += a; }
     if (st.rain > 0) { st.rain--; if (st.rain === 0) this.emit({ e: 'rain', on: false }); else if (t % 10 === 0) for (const w of st.Wm) if (!w.dead && w.m !== RIDE && w.bur <= t) this.element(w, 'water', 0.8, 0, -1); }
     if (t >= st.nextRain && !st.ot) {
       st.nextRain += T(R.rainEvery); st.rain = T(R.rainFor); st.rains++; this.emit({ e: 'rain', on: true });
-      for (let i = 0; i < P.length; i++) { const p = P[i], [a, b] = p.side === 'birds' ? R.seedPay : R.rainPay; this.pay(i, Math.round((a + (b - a) * pr) * p.sh * p.hc * (p.side === 'birds' ? st.pace : st.wp))); }
+      for (let i = 0; i < P.length; i++) { const p = P[i], [a, b] = p.side === 'birds' ? R.seedPay : R.rainPay; let c = (a + (b - a) * pr) * p.sh * p.hc * (p.side === 'birds' ? st.pace : st.wp); if (p.side === 'worms') { const k = Math.min(1, R.rainMin + ((1 - R.rainMin) * p.fed) / (c * R.rainNeed)); p.fed = 0; c *= k; this.emit({ e: 'paid', by: i, c: Math.round(c), k }); } else this.emit({ e: 'paid', by: i, c: Math.round(c), k: 1 }); this.pay(i, Math.round(c)); }
     }
   }
   births() {
     const st = this.st; if (st.tick % 3) return;
     for (let i = 0; i < st.P.length; i++) {
-      const p = st.P[i]; if (!p.out.length) continue; const o = p.out.shift(), z = st.Z.find((q) => q.k === 'tunnel' && q.o === i && q.op <= st.tick && st.tick < q.t1);
+      const p = st.P[i]; if (!p.out.length) continue; const o = p.out.shift(); p.fed += WORMS[o.t].cost; const z = st.Z.find((q) => q.k === 'tunnel' && q.o === i && q.op <= st.tick && st.tick < q.t1);
       if (!z) { this.spawn(i, o.t, o.l, o.f); continue; } const w = this.spawn(i, o.t, z.l, o.f, z.x, z.y, z.s); if (w.m === PATH) w.cp = z.s;     // no crawl money for the way it skipped
     }
   }
@@ -449,6 +453,7 @@ export class Sim {
   }
   drive(w, Q, v) {
     const st = this.st, t = st.tick, n = this.g.map.nest;
+    if (t >= w.end) { w.dead = 1; if (w.rid) this.untape(w); this.emit({ e: 'home', x: w.x, y: w.y, w: w.id, by: w.o }); return; }          // full and happy: she digs herself home
     if (t > w.au) {                                    // nobody steers: hunt birds, then the nest
       if ((t + w.id) % 20 === 0 || !w.tx) { let best = null, bd = 1e9; if (w.cp < 5) for (const b of st.B) { const d = dist(b.x, b.y, w.x, w.y) - b.inv * 0.03; if (d < bd) { bd = d; best = b; } } w.tx = best ? best.x : n.x; w.ty = best ? best.y : n.y; }
     }
@@ -467,22 +472,26 @@ export class Sim {
     this.pop(w, -1);
   }
   hungerPay() { return 1 + R.hunger * this.prog; }
+  // worms can only digest so fast: a monster wave pays less per bird than several good ones, and birds can come back from it
+  belly(p) { return 1 / (1 + p.tum / (R.tum[0] + R.tum[1] * this.prog * this.prog)); }
+  dig() { return 1 / (1 + this.st.full / R.landFull); }
   bite(b, dmg, w, noThorn) {
     if (!b || b.gone) return 0; const st = this.st, s = this.stats.get(b.id), p = st.P[w.o]; let d = dmg * (1 - s.armor);
     if (b.sh > 0) { const a = Math.min(b.sh, d); b.sh -= a; d -= a; }
-    d = Math.min(d, b.hp); b.hp -= d; const cash = d * R.bitePay * this.hungerPay() * (1 + 0.08 * p.mut.teeth) * st.wp * p.hc; this.pay(w.o, cash);
+    d = Math.min(d, b.hp); b.hp -= d; const cash = d * R.bitePay * this.hungerPay() * (1 + 0.08 * p.mut.teeth) * st.wp * p.hc * this.belly(p); this.pay(w.o, cash); p.tum += cash / (p.hc * p.sh);
     if (p.mut.teeth >= 5) b.ven = st.tick + T(3);
     this.emit({ e: 'bite', x: b.x, y: b.y, b: b.id, d, cash, by: w.o });
     if (s.thorns && !noThorn && !w.dead) this.hurt(w, s.thorns, b.o, 1, 'plain', b);
     if (b.hp <= 0.01) {
-      const tier = b.mega ? 6 : b.t2 ? 4 : b.tier; st.land = Math.min(100, st.land + R.landPer[tier] / st.F); p.st.eaten++;
+      const tier = b.mega ? 6 : b.t2 ? 4 : b.tier; st.land = Math.min(100, st.land + (R.landPer[tier] * this.dig()) / st.F); st.full += R.landPer[tier] / st.F; p.st.eaten++;
       const back = Math.round(b.inv * R.insurance); st.P[b.o].cash += back; this.dropBird(b);
       this.emit({ e: 'eaten', x: b.x, y: b.y, type: b.t, tier, by: w.o, own: b.o, back }); this.refresh();
     }
     return d;
   }
+  dawn() { return Math.max(0, 1 - this.st.tick / T(R.dawnFor)); }          // 1 at the first ray of sun, 0 when everybody had time to find the buttons
   nestBite(d, w) {
-    const st = this.st, n = st.nest; d = Math.min(d * (0.85 + 0.5 * this.prog), n.hp); n.hp -= d; const cash = d * R.nestPay * st.wp; this.pay(w.o, cash); this.emit({ e: 'nestHit', d, cash, by: w.o, x: w.x, y: w.y });
+    const st = this.st, n = st.nest; d = Math.min(d * (0.85 + 0.5 * this.prog) * (1 - R.dawn * this.dawn()), 1e9); { const raw = d; d = Math.min(raw / (1 + st.nf / (R.nestFull * n.mx)), n.hp); st.nf += raw; } n.hp -= d; const cash = d * R.nestPay * st.wp; this.pay(w.o, cash); this.emit({ e: 'nestHit', d, cash, by: w.o, x: w.x, y: w.y });
     if (n.lvl >= 3 && !w.dead) this.hurt(w, 14 + 26 * this.prog, -2, 1, 'plain');
   }
 
@@ -580,7 +589,7 @@ export class Sim {
   }
   duoHit(ta, tb, la, lb, o, a, b, w) {
     const st = this.st, tr = [BIRDS[ta].trait, BIRDS[tb].trait], has = (k) => tr.includes(k), lvl = Math.max(la, lb), r = 60 + 5 * lvl, x = w.x, y = w.y;
-    let dmg = 16 + 13 * (la + lb) + 4 * (la + lb) * (la + lb); if (has('crit')) dmg *= 1.5; const times = has('echo') ? 2 : 1;
+    let dmg = (16 + 13 * (la + lb) + 4 * (la + lb) * (la + lb)) * this.st.mix; if (has('crit')) dmg *= 1.5; const times = has('echo') ? 2 : 1;
     this.emit({ e: 'duo', x: a.x, y: a.y, x2: b.x, y2: b.y, tx: x, ty: y, a: ta, b: tb, r });
     for (let k = 0; k < times; k++) for (const n of st.Wm.slice()) {
       if (n.dead || n.bur > st.tick || d2(n.x, n.y, x, y) > (r + WORMS[n.t].r) * (r + WORMS[n.t].r)) continue;
@@ -595,7 +604,7 @@ export class Sim {
   mama() {
     const st = this.st, n = st.nest, m = this.g.map.nest; if (n.cd > st.tick) return; const w = this.pick(m.x, m.y, 100, 0); if (!w) { n.cd = st.tick + 2; return; }
     const d = Math.sqrt(d2(w.x, w.y, m.x, m.y)) || 1; n.lx = (w.x - m.x) / d; n.ly = (w.y - m.y) / d; n.at = st.tick; n.cd = st.tick + T(0.65);
-    const dmg = (13 + 24 * this.prog) * (n.lvl >= 2 ? 3 : 1); this.emit({ e: 'shot', k: 'peck', x: m.x, y: m.y });
+    const dmg = (13 + 24 * this.prog) * (n.lvl >= 2 ? 3 : 1) * (1 + R.mama * this.dawn()); this.emit({ e: 'shot', k: 'peck', x: m.x, y: m.y });
     if (n.lvl >= 4) this.splash(w.x, w.y, 44, { dmg, el: 'yolk', ep: 2, ap: 1 }, -2, 3); else this.hurt(w, dmg, -2, 0, 'plain');
   }
 

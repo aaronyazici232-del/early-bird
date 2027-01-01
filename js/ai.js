@@ -23,7 +23,7 @@ const SKILL = [
 // what the balance lab can turn
 export const GENES = {
   birds: { gate: 1, friend: 0.45, risk: 0.5, bestie: 1, combo: 1, tank: 1, heal: 1, cash: 1, slow: 1, same: 0.76, nest: 1, cap: 15, panic: 1, safe: 1, fly: 5.5 },
-  worms: { land: 1, nest: 1, worth: 0.25, mut: 1, feed: 0.3, keep: 30, mass: 1, nibble: 0.55, dream: 0.95, storm: 1, mob: 1, crowd: 4, dense: 1.6, fire: 2, bossy: 0.35, bites: 0.5, hooks: 0.81, boom: 0.2, stay: 0.64, trust: { wiggler: 0.44, gummy: 0.81, nightcrawler: 1.07, tapeworm: 0.49, inchworm: 2.5, hookworm: 1.31, giga: 2.5 } },
+  worms: { land: 1, nest: 1, worth: 0.25, mut: 1, feed: 0.3, keep: 30, mass: 1, nibble: 0.55, dream: 0.95, storm: 1, mob: 1, crowd: 4, dense: 1.6, fire: 2, bossy: 0.3, bites: 0.5, hooks: 0.74, boom: 0.2, stay: 0.6, trust: { wiggler: 0.44, gummy: 0.49, nightcrawler: 0.75, tapeworm: 0.84, inchworm: 2.5, hookworm: 1.63, giga: 2.5 } },
 };
 const HAHA = 0, NICE = 1, EWW = 2, HELP = 3, YUM = 4, UHOH = 5, HONK = 6, GG = 7;
 
@@ -292,14 +292,14 @@ export class Bot {
   }
 
   // ================================================================ worms
-  facts(sim, st, p) { const pr = sim.prog, m = p.mut; return { pr, hp: (1 + 0.2 * m.skin) * (0.85 + 0.75 * pr + R.tough * pr * pr) * st.gang, bi: 1 + 0.16 * m.teeth, pay: R.bitePay * (1 + R.hunger * pr) * (1 + 0.08 * m.teeth) * st.wp * p.hc, v: this.v.k.g.spd * (1 + 0.08 * m.slime), F: st.F, storms: this.v.storms(st), mama: ((13 + 24 * pr) * (st.nest.lvl >= 2 ? 3 : 1)) / 0.65 }; }
+  facts(sim, st, p) { const pr = sim.prog, m = p.mut; return { pr, hp: (1 + 0.2 * m.skin) * (0.85 + 0.75 * pr + R.tough * pr * pr) * st.gang, bi: 1 + 0.16 * m.teeth, pay: R.bitePay * (1 + R.hunger * pr) * (1 + 0.08 * m.teeth) * st.wp * p.hc * sim.belly(p), v: this.v.k.g.spd * (1 + 0.08 * m.slime), F: st.F * (1 + st.full / R.landFull), storms: this.v.storms(st), mama: ((13 + 24 * pr) * (st.nest.lvl >= 2 ? 3 : 1)) / 0.65 }; }
   // what a group would earn on a lane (D = its defence) when it starts at distance s0: a rough battle, bird by bird
   foresee(x, D, s0, c, st) {
     let cost = 0, n = 0; for (const t in c) { cost += WORMS[t].cost * c[t]; n += c[t]; } const r = { cost, cash: 0, worth: 0, land: 0, nest: 0 }; if (!n) return r; const kinds = Object.keys(c), many = kinds.some((t) => c[t] >= 8) ? 1.2 : 1;
     const tough = (kinds.length >= 6 ? 1.25 : 1) * (c.silkworm && n >= 9 ? 1.2 : 1) * (c.doc ? 1 + Math.min(0.5, 0.16 * c.doc) * (c.giga ? 0.6 : 1) : 1), rage = n >= 35 ? 1.25 : 1, quiet = c.earworm ? (c.earworm >= 3 ? 0.76 : 0.84) : 1, body = { a: 1, H: 0, N: 0, B: 0, stay: 0, spd: 0, big: 0, sneak: 0, nest: 0 }, hook = { a: 1, H: 0, N: 0, B: 0, stay: WORMS.hookworm.stay, spd: WORMS.hookworm.spd, big: 0, sneak: 0, nest: 0 };
     for (const t in c) {
-      const q = WORMS[t], k = c[t], h = (q.hp + (q.split ? 42 : 0)) * x.hp * tough * k, g = q.ranged ? hook : body; if (q.boom) continue; g.H += h; g.N += k * (q.split ? 1.6 : 1); g.nest += (q.nest / q.bcd) * k * x.bi; if (q.ranged) { g.B += (q.bite / q.bcd) * k * x.bi * this.g.hooks; continue; }
-      const b = ((q.bite + (q.split ? 2 : 0)) / q.bcd) * k * x.bi * rage * (q.stay < 2 ? 0.35 : 1); g.B += b * this.g.bites; g.stay += Math.max(2, q.stay) * this.g.stay * b * this.g.bites; g.spd += q.spd * h; if (q.big) g.big += h; if (q.sneak) g.sneak += h;
+      const q = WORMS[t], k = c[t], late = 1 + (q.late || 0) * x.pr, h = (q.hp + (q.split ? 42 : 0)) * late * x.hp * tough * k, g = q.ranged ? hook : body; if (q.boom) continue; g.H += h; g.N += k * (q.split ? 1.6 : 1); g.nest += (q.nest / q.bcd) * k * x.bi; if (q.ranged) { g.B += (q.bite / q.bcd) * k * x.bi * this.g.hooks; continue; }
+      const b = ((q.bite + (q.split ? 2 : 0)) / q.bcd) * late * k * x.bi * rage * (q.stay < 2 ? 0.35 : 1); g.B += b * this.g.bites; g.stay += Math.max(2, q.stay) * this.g.stay * b * this.g.bites; g.spd += q.spd * h; if (q.big) g.big += h; if (q.sneak) g.sneak += h;
     }
     const all = body.H + hook.H, rain = x.storms && all > 240 + 700 * x.pr ? Math.min(0.6, (x.storms * Math.min(9, n) * 11500 * (26 + 95 * x.pr) * this.g.storm) / (all * POWERS.birds.flyby.r * POWERS.birds.flyby.r)) : 0; body.a = hook.a = 1 - rain;
     if (body.H) { body.spd = (body.spd / body.H) * many; body.stay /= body.B || 1; this.march(x, D, D.meet, s0, body, quiet, st, r); } if (hook.H) this.march(x, D, D.far, s0, hook, quiet, st, r);
@@ -325,7 +325,7 @@ export class Bot {
     return r.cash * use + r.worth * g.worth * (0.5 + 0.5 * use) + land + nest - r.cost * (0.25 + 0.75 * use) * (1 + g.feed * 0.25);
   }
   recipes(M) {                                                   // groups worth considering for this much money
-    const c = (t) => WORMS[t].cost, n = (t, m, hi) => clamp(Math.floor(m / c(t)), 0, hi), out = [], put = (o) => { const q = {}; let s = 0; for (const t in o) { const k = Math.min(o[t], QUEUE_MAX - s); if (k > 0 && this.allowed(t)) { q[t] = k; s += k; } } if (s) out.push(q); };
+    const c = (t) => WORMS[t].cost, n = (t, m, hi) => clamp(Math.floor(m / c(t)), 0, hi), out = [], put = (o) => { const q = {}; let s = 0; for (const t in o) { const k = Math.min(o[t], QUEUE_MAX - s); if (k > 0 && this.allowed(t) && !(this.lean && t === 'wiggler')) { q[t] = k; s += k; } } if (s) out.push(q); };
     put({ wiggler: n('wiggler', M, 60) }); put({ inchworm: n('inchworm', M, 40) }); put({ gummy: n('gummy', M, 45) }); put({ hookworm: n('hookworm', M, 12) }); put({ nightcrawler: n('nightcrawler', M, 14) }); put({ tapeworm: n('tapeworm', M, 12) });
     const b = clamp(Math.floor((M * 0.4) / c('boomworm')), M >= 2 * c('boomworm') ? 1 : 0, 4); if (b) put({ wiggler: n('wiggler', M - b * c('boomworm'), 34), boomworm: b }); const ed = c('earworm') + c('doc'), sed = ed + c('silkworm');
     put({ gummy: n('gummy', M * 0.45, 24), inchworm: n('inchworm', M * 0.12, 8), wiggler: n('wiggler', M * 0.43, 40) });
@@ -336,7 +336,8 @@ export class Bot {
     return out;
   }
   // best group and lane for M dollars, perhaps out of a surprise tunnel behind the strongest birds
-  plan(sim, st, p, v, M, dig, only = -1) {
+  plan(sim, st, p, v, M, dig, only = -1) { this.lean = sim.prog > 0.12 && this.rnd() < [0, 0.15, 0.45, 0.7][this.level];        // clever worms save the small change for bigger friends
+   
     const x = this.facts(sim, st, p), D = v.defence(), k = v.k, cash = (r, like) => (this.score(r, sim, st) + r.cost) * like - r.cost; let best = null;
     for (const c of this.recipes(M)) {
       let like = 1, heads = 0; for (const t in c) { heads += c[t]; if (t === this.fav) like *= 1.18; like *= 1 - Math.min(0.25, (this.tired[t] || 0) * 0.06) / Object.keys(c).length; } like *= 1 + this.g.mob * Math.min(0.5, heads / 80);                            // crowds are more fun
@@ -352,7 +353,7 @@ export class Bot {
     if (L === 0) { if (this.rnd() < 0.4 || cash < 60 + this.flow(st, p) * 20 * this.rnd()) return; const C = this.recipes(Math.min(cash, 1300) * (0.25 + 0.4 * this.rnd())), c = C[(this.rnd() * C.length) | 0]; if (c) this.order({ c, l: (this.rnd() * v.k.nl) | 0, tun: null }, out, st); return; }
     const inc = this.flow(st, p); if (st.tick > 400 && !end && this.mutate(sim, p, cash, inc, out)) return; const save = this.giant(sim, st, p, v, cash, inc, out); if (out.length) return;
     // a crowd every few seconds; a smaller one while saving for the sandworm
-    const goal = clamp(inc * 9 * this.g.mass * (0.55 + 0.45 * this.bold) * [1, 1, 1.3, 2.1][L], 130 * p.sh, 6000);
+    const goal = clamp(inc * 9 * this.g.mass * (0.55 + 0.45 * this.bold) * [1, 1, 1.4, 2.2][L], 130 * p.sh, 6000);
     // teamwork: when somebody on this side starts a wave, join in on the same lane
     const call = v.nw > 1 && v.call && v.call.by !== this.i && st.tick - v.call.t < 60 && (this.mem.join || 0) < v.call.t ? v.call : null; if (!end && (save ? last < 10 || cash < goal * 0.5 : cash < goal * (call ? 0.35 : 1) && last < 26)) return;
     const q = this.plan(sim, st, p, v, Math.min(save ? cash * 0.4 : cash, 6000), !end && !save && !call && this.ready(p, st, 'tunnel'), call ? call.l : -1); if (q) { this.mem.last = st.tick; if (call) this.mem.join = st.tick; else if (!save) v.call = { t: st.tick, l: q.l, by: this.i }; this.order(q, out, st); }
@@ -368,8 +369,8 @@ export class Bot {
   }
   // the sandworm finale: buy it when it pays, and start saving in time. Returns true while saving
   giant(sim, st, p, v, cash, inc, out) {
-    const Q = WORMS.sandworm, left = sim.left; if (!this.allowed('sandworm') || st.Wm.some((w) => w.o === this.i && w.t === 'sandworm') || p.out.length) return false; const T = (Q.cost - cash) / inc; if (T > 0) return this.dream < this.g.dream && left - T > 20 && T < [0, 80, 100, 120][this.level] && sim.prog > 0.42 && st.tick > (this.mem.sand || 0);
-    if (sim.prog > 0.42 || left < 90) { this.mem.sand = st.tick + 1300; out.push({ k: 'send', t: 'sandworm', l: (this.rnd() * v.k.nl) | 0, n: 1 }); } return false;
+    const Q = WORMS.sandworm, left = sim.left; if (!this.allowed('sandworm') || st.Wm.some((w) => w.o === this.i && w.t === 'sandworm') || p.out.length) return false; const T = (Q.cost - cash) / inc; if (T > 0) return this.dream < this.g.dream && left - T > 20 && T < [0, 80, 100, 120][this.level] && sim.prog > R.wake - 0.2 && st.tick > (this.mem.sand || 0);
+    if (sim.prog >= R.wake) { this.mem.sand = st.tick + 1300; out.push({ k: 'send', t: 'sandworm', l: (this.rnd() * v.k.nl) | 0, n: 1 }); } return false;
   }
   mutate(sim, p, cash, inc, out) {
     const spend = cash + inc * sim.left; let best = null, bv = 1.5; for (const t in MUTATIONS) { const k = p.mut[t]; if (k >= 5) continue; const c = MUTATIONS[t].c[k] * p.sh; if (c > cash) continue; const g = t === 'skin' ? 0.2 / (1 + 0.2 * k) : t === 'teeth' ? 0.16 / (1 + 0.16 * k) + 0.05 : 0.09 / (1 + 0.08 * k), u = (g * (spend - c) * 0.42 * this.g.mut * this.like(t).v * this.slip()) / c; if (u > bv) { bv = u; best = t; } }

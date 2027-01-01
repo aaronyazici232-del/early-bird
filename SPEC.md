@@ -136,3 +136,17 @@ splinter saw heart coin poopball word hook. Elements (k of splash/hit/react): yo
 zap plain. Zones (state.zones[]: {k,x,y,r,t,t1}): pile (poop pile on the path) fire mud cloud slime.
 Reactions: methane sewer popsicle gasspark rotten fried steam meltdown plasma frozen conduct poached
 superconduct froyolk scrambled.
+
+## Rules added after the first big test (1 January)
+
+They all exist so that no single trick wins the game.
+
+- **The sandworm sleeps** for the first 60% of the match (`RULES.wake`). Everybody sees when she wakes up. She hunts for 30 seconds (`rampage`), then she is full and digs herself home.
+- **Rain pays worms for what they sent** since the last rain (`rainMin`, `rainNeed`). Hoarders get only 10%.
+- **Full tummies** (`digest`, `landFull`, `tum`, `nestFull`): eating a lot in a short time pays less and less land and money, and the nest holds out longer the harder it is hit. One monster wave is worth a lot, but it takes several to win.
+- **Wigglers grow up** (`late`): small at dawn, twice as strong at the end, and birds get little money for them (`snack`).
+- **The nest wakes up** (`dawn`, `dawnFor`, `mama`): nobody loses in the first two minutes while still looking for the buttons.
+- **Computer players hold back against people** on the easy levels (`gentle`, `slowStart`, `softWorms`).
+- **Teams**: worm health follows the birds' budget (`gang`), combos are calmer in big flocks (`mix`).
+
+Check it with `node tools/lab.mjs` (fair fights) and with trick players (`--ban`, `--favw`, `--favb`).

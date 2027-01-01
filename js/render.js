@@ -61,7 +61,7 @@ export class Renderer {
     if (view.ghost) this.spots(sim, view);
     for (const z of st.Z) { this.world(); g.translate(z.x, z.y); const left = z.k === 'pile' ? z.n / z.n0 : Math.min(1, (z.t1 - st.tick) / 20); const age = (st.tick - z.t + a) / 8; if (z.k === 'pile' && age < 1 && z.fx !== undefined) { const u = Math.max(0, age), hx = (z.fx - z.x) * (1 - u), hy = (z.fy - z.y) * (1 - u) - Math.sin(u * Math.PI) * 26; g.translate(hx, hy); g.rotate(u * 7); drawShot(g, { k: 'poopball' }, this.time); continue; } drawZone(g, z.k === 'tunnel' ? { k: z.k, r: z.r, left, open: Math.max(0, Math.min(1, (st.tick - z.t + a) / Math.max(1, z.op - z.t))), c: this.geo.map.lanes[z.l]?.color } : { k: z.k, r: z.r, left }, this.time); }
     this.holesAndNest(sim, a);
-    const ws = st.Wm.length > 1 ? st.Wm.slice().sort((p, q) => WORMS[p.t].r - WORMS[q.t].r || p.y - q.y) : st.Wm; const live = new Set();
+    this.crowd = st.Wm.length; const ws = st.Wm.length > 1 ? st.Wm.slice().sort((p, q) => WORMS[p.t].r - WORMS[q.t].r || p.y - q.y) : st.Wm; const live = new Set();
     for (const w of ws) { live.add(w.id); this.worm(w, sim, a, dt, view); } if (this.w.size > live.size) for (const id of this.w.keys()) if (!live.has(id)) this.w.delete(id);
     this.links(sim, view);
     const sel = view.sel && sim.birds.get(view.sel); if (sel) this.range(sel, sim, view);
@@ -101,17 +101,19 @@ export class Renderer {
     if (bur) { this.world(); g.translate(x, y); g.fillStyle = 'rgba(92,58,34,.9)'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(Math.sin(R.ph + i * 2) * 5, Math.cos(R.ph * 0.8 + i * 2) * 4, Q.r * (0.85 - i * 0.18), Q.r * (0.6 - i * 0.12), 0, 0, TAU); g.fill(); } return; }
     g.globalAlpha = al; const frozen = w.frz > t, wig = frozen ? 0 : A.r * (w.m === CHEW ? 0.34 : 0.2), bite = (w.m === CHEW || w.m === NEST || (w.m === FREE && t - (w.bt - 10) < 4 && w.bt > t)) && Math.sin(R.ph * 2.2) > 0 ? 1 : 0;
     const tape = w.rid ? WORM_ART.tapeworm : null; if (w.sh > 0 && al === 1) { this.world(); g.globalAlpha = 0.5; } g.globalAlpha = al;
+    const thin = !Q.big && this.crowd > [60, 110, 150][this.quality], fat = thin ? 1.14 : 1;             // in a huge crowd every second ring and the small signs are left out, so that older phones keep up
     const N = A.segs; for (let i = N - 1; i >= 0; i--) {
+      if (thin && i % 2 && i < N - 1) continue;
       const d = ((i + 1) * A.gap * WSPR - dd) / sp, j = Math.max(0, Math.floor(d)), u = d < 0 ? 0 : d - j, p = ((R.h - Math.min(62, j) + 128) % 64) * 2, q = ((R.h - Math.min(63, j + 1) + 128) % 64) * 2; let px, py, qx = R.b[q], qy = R.b[q + 1];
       if (d < 0) { const v = ((i + 1) * A.gap * WSPR) / (dd || 1); px = x + (R.b[R.h * 2] - x) * v; py = y + (R.b[R.h * 2 + 1] - y) * v; } else { px = R.b[p] + (qx - R.b[p]) * u; py = R.b[p + 1] + (qy - R.b[p + 1]) * u; }
-      let ax = (i ? R.sx : x) - px, ay = (i ? R.sy : y) - py; const fx = R.b[p] - qx, fy = R.b[p + 1] - qy, an = Math.atan2(fy || ay, fx || ax), o = Math.sin(R.ph - i * 0.85) * wig * Math.min(1, (i + 1) / 3); px += -Math.sin(an) * o; py += Math.cos(an) * o; this.put(this.segSprite(w.t, i), px, py, an, 1 + Math.sin(R.ph * 1.3 - i * 1.1) * 0.05);
+      let ax = (i ? R.sx : x) - px, ay = (i ? R.sy : y) - py; const fx = R.b[p] - qx, fy = R.b[p + 1] - qy, an = Math.atan2(fy || ay, fx || ax), o = Math.sin(R.ph - i * 0.85) * wig * Math.min(1, (i + 1) / 3); px += -Math.sin(an) * o; py += Math.cos(an) * o; this.put(this.segSprite(w.t, i), px, py, an, fat + Math.sin(R.ph * 1.3 - i * 1.1) * 0.05);
       if (tape && i % 2 === 1 && i < N - 1) this.put(this.sprite('tape|' + w.t, A.r * 1.6, (c) => { shape(c, ell(0, 0, A.r * 0.34, A.r * 1.08), '#ffd83d', { w: 2.4, rim: 0.12 }); for (let z = -3; z <= 3; z++) { c.fillStyle = INK; c.fillRect(-A.r * 0.18, z * A.r * 0.28 - 0.8, A.r * 0.36, 1.6); } }), px, py, an);
       if (i === N - 1 && w.t === 'boomworm' && this.quality > 0 && Math.random() < 0.3) this.fx.spark?.(px, py);
     }
     this.put(this.segSprite(w.t, -1, bite), x, y, R.a); g.globalAlpha = 1;
     if (sneak && view.side !== 'worms') return;
-    const E = w.e, any = E[0] > t || E[1] > t || E[2] > t || E[3] > t || E[4] > t || frozen || w.stn > t || w.sh > 0 || w.cnf > t || w.mk > t; if (any) { this.world(); g.translate(x, y); drawStatus(g, { r: Q.r * WSPR, yolk: E[0] > t, acid: E[1] > t, burn: E[2] > t, wet: E[3] > t && st.rain === 0, chill: E[4] > t, frozen, stun: w.stn > t && !frozen, shield: w.sh > 0, charm: w.cnf > t, marked: w.mk > t }, this.time + w.id); }
-    if (w.rage > t) { this.world(); g.strokeStyle = 'rgba(255,60,40,.75)'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, Q.r * 1.5 + Math.sin(this.time * 18 + w.id) * 2, 0, TAU); g.stroke(); }
+    const E = w.e, any = E[0] > t || E[1] > t || E[2] > t || E[3] > t || E[4] > t || frozen || w.stn > t || w.sh > 0 || w.cnf > t || w.mk > t; if (any && (!thin || frozen || w.sh > 0)) { this.world(); g.translate(x, y); drawStatus(g, { r: Q.r * WSPR, yolk: E[0] > t, acid: E[1] > t, burn: E[2] > t, wet: E[3] > t && st.rain === 0, chill: E[4] > t, frozen, stun: w.stn > t && !frozen, shield: w.sh > 0, charm: w.cnf > t, marked: w.mk > t }, this.time + w.id); }
+    if (w.rage > t && !thin) { this.world(); g.strokeStyle = 'rgba(255,60,40,.75)'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, y, Q.r * 1.5 + Math.sin(this.time * 18 + w.id) * 2, 0, TAU); g.stroke(); }
     if (w.hp < w.mx - 0.5 || Q.big) this.bar(x, y - Q.r * 1.3 - 9, Q.big ? Q.r * 2.2 : 20, w.hp / w.mx, '#ff5d7a', Q.big ? 6 : 3.4, w.sh > 0 ? Math.min(1, w.sh / w.mx) : 0);
   }
   bar(x, y, w, f, c, h, sh) { const g = this.g; this.world(); g.fillStyle = 'rgba(30,16,28,.85)'; g.fillRect(x - w / 2 - 1.6, y - h / 2 - 1.6, w + 3.2, h + 3.2); g.fillStyle = 'rgba(255,255,255,.16)'; g.fillRect(x - w / 2, y - h / 2, w, h); g.fillStyle = c; g.fillRect(x - w / 2, y - h / 2, w * Math.max(0, Math.min(1, f)), h); if (sh) { g.fillStyle = '#eaf6ff'; g.fillRect(x - w / 2, y - h / 2, w * sh, h * 0.45); } }

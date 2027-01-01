@@ -639,7 +639,7 @@ const box = (lines, size, arc) => { const w = max(...lines.map((s) => wide(s, si
 const WORD = {                                                                        // id: lines, size, top tone, bottom tone, ink, arc
   surprise: [['SURPRISE!'], 36, '#ffffff', '#ffb3c6', '#4a1420', 0.1], honk: [['HONK!'], 24, '#ffffff', '#ffd9a0', INK, 0.14],
   loan: [['WORM BANK', 'LOAN!'], 30, '#e6ffb0', '#7fdc6c', '#17451c', 0.1], rage: [['RAGE!'], 42, '#ffe45a', '#ff5a3c', '#4a0f16', 0.12],
-  sic: [["SIC 'EM!"], 30, '#ffe45a', '#ff7a5c', '#4a0f16', 0.12], dig: [['BURROW!'], 36, '#ffe9cf', '#d9a25c', DIRTI, 0.12], hug: [['GROUP HUG!'], 34, '#ffffff', '#ffa9cb', '#6b1040', 0.12], crow: [['COCK-A-', 'DOODLE-DOO!'], 30, '#ffffff', '#ffe14a', INK, 0.12],
+  sic: [["SIC 'EM!"], 30, '#ffe45a', '#ff7a5c', '#4a0f16', 0.12], burp: [['BURP!'], 36, '#ffe9cf', '#d9a25c', DIRTI, 0.12], dig: [['BURROW!'], 36, '#ffe9cf', '#d9a25c', DIRTI, 0.12], hug: [['GROUP HUG!'], 34, '#ffffff', '#ffa9cb', '#6b1040', 0.12], crow: [['COCK-A-', 'DOODLE-DOO!'], 30, '#ffffff', '#ffe14a', INK, 0.12],
 };
 const TONE = {                                                                        // combo word colours: top, bottom, ink
   methane: ['#f6ff9c', '#ffae1f', INK], sewer: ['#e6ff86', '#a8c940', '#22300d'], popsicle: ['#ffffff', '#b9f0ff', '#1d4a2a'], gasspark: ['#fff27a', '#c3ef4e', '#2b1060'], rotten: ['#f3f7c4', '#b8ee24', '#2f3a14'], fried: ['#ffffff', '#ffc531', '#4a1f0a'], steam: ['#ffffff', '#ffc0dc', '#4a4270'], meltdown: ['#ffe45a', '#ff8a3d', '#123a78'],
@@ -1069,6 +1069,8 @@ const ON = Object.assign(Object.create(null), {
     f.pr = 2; f.mark('d_crater', x, y, 1.5, 12, undefined, 0.9); f.mark('d_crack', x, y, 1.5, 12, undefined, 0.9); f.ring('dust', x, y, 30, 180, 0.55); f.wait = 0.12; f.ring('dust', x, y, 20, 130, 0.5); f.wait = 0; f.pow('burst_gold', x, y, 2, 0.24);
     f.fling(FOUNTAIN, set('clod0 rock clod0 clod1'), 20, x, y, 130, 1.7); f.fling(DUST, spr('puff_dust'), 18, x, y, 130, 2.4); f.wait = 0.2; f.fling(SMOKE, spr('puff_dust'), 8, x, y, 110, 2.2); f.kick(9); f.cue(0.3, 'kick', 6); f.cue(0.6, 'kick', 4);
   },
+  home(f, e, x, y) { f.pr = 2; f.mark('d_crater', x, y, 1.2, 9, undefined, 0.8); f.ring('dust', x, y, 20, 130, 0.5); f.fling(FOUNTAIN, set('clod0 rock clod0 clod1'), 14, x, y, 100, 1.5); f.fling(DUST, spr('puff_dust'), 12, x, y, 100, 2); f.kick(4); f.sticker('home', 'h_burrow', 'burp', x, y - 70, 1.1, 1.2); },
+  wake(f) { const x = f.W / 2, y = f.H * 0.62; f.pr = 2; f.glare(0.22, '#ffb36b', 0.6); f.kick(8); f.cue(0.35, 'kick', 6); f.cue(0.8, 'kick', 7); f.fling(DUST, spr('puff_dust'), 14, x, y, 260, 2.2); },
   tunnel(f, e, x, y) { f.pr = 2; f.rumble(x, y, 4); f.pr = 2; f.fling(DUST, spr('puff_dust'), 6, x, y, 44, 1.2); f.ring('dust', x, y, 8, 46, 0.4); for (let i = 0; i < 3; i++) { const a = i * 2.1 + R(); f.mark('d_crack', x + cos(a) * 34, y + sin(a) * 30, 0.24, 2.4); } f.kick(2.4); },
   tunnelOpen(f, e, x, y) {
     f.pr = 2; f.pow('burst_brown', x, y, 1.15, 0.2); f.ring('dust', x, y, 16, 92, 0.42); f.fling(FOUNTAIN, set('clod0 clod1 clod0 rock'), 20, x, y, 112, 1.4); f.fling(DUST, spr('puff_dust'), 11, x, y, 62, 1.6); f.wait = 0.1; f.fling(SMOKE, spr('puff_dust'), 4, x, y, 50, 1.2); f.wait = 0;

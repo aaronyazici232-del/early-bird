@@ -3,7 +3,7 @@
 // fill the can o' worms and release everything at once, steer the sandworm with a finger. Everything goes through app.cmd().
 import { el, add, clear, face, press, money, mmss } from './dom.js';
 import { icon } from './icons.js';
-import { BIRDS, WORMS, BIRD_IDS, WORM_IDS, POWERS, MUTATIONS, BARRAGE, NEST_UP, FUSE_COST, HYBRID_UP, COLORS, QUEUE_MAX, upgradesOf, nextUpgrade, fullName, hybridName } from '../data.js';
+import { RULES, BIRDS, WORMS, BIRD_IDS, WORM_IDS, POWERS, MUTATIONS, BARRAGE, NEST_UP, FUSE_COST, HYBRID_UP, COLORS, QUEUE_MAX, upgradesOf, nextUpgrade, fullName, hybridName } from '../data.js';
 import { MAPS, W, H } from '../maps.js';
 import { geo, TPS, FREE, barrageFlags } from '../sim.js';
 
@@ -43,7 +43,7 @@ export class Hud {
   buildTop() {
     const M = (cls, ic, name) => { const i = el('i'), b = el('b'); this[cls + 'Bar'] = i; this[cls + 'Txt'] = b; return el('div.meter.' + cls, { title: name }, [ic, el('span', [i, b])]); };
     this.clockN = el('b', '0:00'); this.clock = el('div.clock', [this.clockN]);
-    this.top.append(el('div.tb', [press(el('button.ic', { 'aria-label': 'Pause', id: 'b-pause' }, icon('pause', 26)), () => this.pauseSheet()), this.clock, el('div.meters', [M('hp', face('egg', '', 24), 'Nest health'), M('land', face('worm', 'wiggler', 24), 'Land the worms took back')]), this.me >= 0 ? press(el('button.ic', { 'aria-label': 'Shout', id: 'b-shout' }, icon('shout', 30)), () => this.shoutSheet()) : el('span')]));
+    this.top.append(el('div.tb', [press(el('button.ic', { 'aria-label': 'Pause', id: 'b-pause' }, icon('pause', 26)), () => this.pauseSheet()), this.clock, el('div.meters', [M('hp', face('egg', '', 24), 'Nest health'), M('land', (this.belly = face('worm', 'wiggler', 24)), 'Land the worms took back')]), this.me >= 0 ? press(el('button.ic', { 'aria-label': 'Shout', id: 'b-shout' }, icon('shout', 30)), () => this.shoutSheet()) : el('span')]));
   }
   cashPill() { this.cashT = el('b', '$0'); return (this.cashN = el('div.cash', [icon('coin', 21), this.cashT])); }
   powBtn(k) {
@@ -91,13 +91,13 @@ export class Hud {
   refresh() {
     const s = this.sim; if (!s) return; const st = s.st, p = this.P, N = st.nest, hp = clamp(N.hp / N.mx, 0, 1);
     txt(this.clockN, st.over ? 'END' : st.ot ? 'LAST CALL' : mmss(s.left)); this.clock.classList.toggle('hot', !st.over && (st.ot || s.left < 31)); this.clock.classList.toggle('wet', st.rain > 0 && !st.ot);
-    this.hpBar.style.transform = `scaleX(${hp})`; set(this.hpBar, 'className', hp < 0.3 ? 'low' : ''); txt(this.hpTxt, Math.ceil(Math.max(0, N.hp)).toLocaleString('en-US')); this.landBar.style.transform = `scaleX(${clamp(st.land / 100, 0, 1)})`; txt(this.landTxt, Math.floor(st.land) + '% land');
+    this.hpBar.style.transform = `scaleX(${hp})`; set(this.hpBar, 'className', hp < 0.3 ? 'low' : ''); txt(this.hpTxt, Math.ceil(Math.max(0, N.hp)).toLocaleString('en-US')); this.landBar.style.transform = `scaleX(${clamp(st.land / 100, 0, 1)})`; txt(this.landTxt, Math.floor(st.land) + '% land'); { const f = Math.round(clamp(st.full / 45, 0, 1) * 10) / 10; if (f !== this.fat) { this.fat = f; this.belly.style.transform = `scale(${1 + f * 0.7}, ${1 + f * 0.45})`; } }
     if (!p) return; const c = this.cash; this.shown += (c - this.shown) * 0.55; if (Math.abs(c - this.shown) < 2 || this.shown < 0) this.shown = c; txt(this.cashT, money(Math.max(0, this.shown)));
     for (const k of this.costs) { const f = clamp(c / k.c, 0, 1); k.n.classList.toggle('poor', f < 1); if (f < 1 || k.f < 1) k.n.style.setProperty('--f', f.toFixed(2)); k.f = f; }
     for (const k in this.pows) { const q = this.pows[k], left = Math.max(0, (p.cd[k] || 0) - st.tick) / TPS; if (left > 0 || q.on !== 0) { q.n.style.setProperty('--p', (left / q.Q.cd).toFixed(3)); txt(q.s, left > 0 ? Math.ceil(left) : ''); q.n.classList.toggle('cool', left > 0); if (q.on > 0 && left === 0) this.say('ready'); q.on = left; } q.n.classList.toggle('sel', this.mode?.p === k || (k === 'sic' && this.mode?.k === 'sic')); }
     if (this.side === 'birds') { const u = NEST_UP[N.lvl]; txt(this.nestLv, u ? money(u.c * st.F) : 'MAX'); this.nestB.classList.toggle('poor', !u || c < u.c * st.F); this.v.pairs = this.mode?.k === 'fuse' ? this.mates(this.mode.b) : null; }
     else {
-      this.rushB.classList.toggle('sel', !!p.rush); const big = s.st.Wm.some((w) => w.o === this.me && WORMS[w.t].free) || p.out.some((o) => WORMS[o.t].free); this.cards.sandworm?.classList.toggle('used', big || this.loading); for (const t of SEND) this.cards[t].classList.toggle('shut', !!st.ot);
+      this.rushB.classList.toggle('sel', !!p.rush); const big = s.st.Wm.some((w) => w.o === this.me && WORMS[w.t].free) || p.out.some((o) => WORMS[o.t].free); this.nap(s, st, big); for (const t of SEND) this.cards[t].classList.toggle('shut', !!st.ot);
       const n = p.q.length; txt(this.canT, this.loading ? (n ? 'GO! ' + n : 'DONE') : n ? 'GO! ' + n : 'LOAD'); this.canB.classList.toggle('go', n > 0); this.canB.classList.toggle('on', this.loading); this.queue(p.q);
       this.v.lane = clamp(this.v.lane, 0, MAPS[this.match.map].lanes.length - 1); this.sand = s.st.Wm.find((w) => w.o === this.me && w.m === FREE && !w.dead) || null; if (!this.sand) this.v.steer = null; else if (!this.did.steer) { this.did.steer = 1; this.tip('Your sandworm is here! Drag your finger on the map to steer it.', 7); }
     }
@@ -105,6 +105,11 @@ export class Hud {
   }
 
   // ------------------------------------------------------------- hints, banners, first steps
+  // the sandworm's card: how long she still sleeps, then her price, then how long she keeps eating
+  nap(s, st, big) {
+    const c = this.cards.sandworm; if (!c) return; const sleep = Math.max(0, Math.ceil(s.st.len / TPS * RULES.wake - st.tick / TPS)), w = this.sand; c.classList.toggle('asleep', sleep > 0); c.classList.toggle('used', big || this.loading || sleep > 0);
+    txt(c.lastChild, sleep ? 'Zz ' + mmss(sleep) : w ? Math.max(0, Math.ceil((w.end - st.tick) / TPS)) + ' s' : money(WORMS.sandworm.cost));
+  }
   hint(title, text, x) { const n = this.hintN; clear(n); n.className = 'hint' + (x ? ' act' : ''); n.append(el('p', [title ? el('b', title + ' ') : '', text])); if (x) n.append(press(el('button.hx', { 'aria-label': 'Cancel' }, icon('close', 20)), () => { this.say('close'); this.cancel(); })); this.hintT = 0; }
   tip(text, secs = 5) { if (this.mode) return; this.hint('', text); this.hintT = now() + secs * 1000; }
   about(Q) { if (this.mode) return; this.hint(Q.name, Q.blurb || Q.d || ''); this.hintT = now() + 2600; }
@@ -116,7 +121,7 @@ export class Hud {
     if (this.side === 'birds') { const mine = st.B.filter((b) => b.o === this.me); this.cards.hen.classList.toggle('nudge', !mine.length && age > 1.5 && age < 40);
       once('b1', !mine.length && age > 1.2, 'Drag a bird next to the path. Birds fight all by themselves.', 9) || once('b2', mine.length > 0 && age > 9, 'Every worm you pop pays you. Tap a bird to make it stronger.', 7) || once('b3', mine.length > 2 && age > 34, 'Put two different birds close together and they team up for combos.', 7) || once('b4', age > 60 && st.Wm.length > 12, 'The round buttons are free powers. Try the rooster when it gets wild!', 7); }
     else if (this.side === 'worms') { this.cards.wiggler.classList.toggle('nudge', !D.sent && age > 1.5 && age < 40);
-      once('w1', !D.sent && age > 1.2, 'Tap a worm to send it. Hold your finger down to send lots.', 9) || once('w2', !!D.sent && age > 10, 'Your worms bite birds, and every bite pays you.', 7) || once('w3', age > 24, 'Tap another hole on the map to send worms from there.', 7) || once('w4', age > 48 && !D.load, 'Fill the can with worms, then release them all at once!', 7); }
+      once('w1', !D.sent && age > 1.2, 'Tap a worm to send it. Hold your finger down to send lots.', 9) || once('w2', !!D.sent && age > 10, 'Your worms bite birds, and every bite pays you.', 7) || once('w3', age > 24, 'Tap another hole on the map to send worms from there.', 7) || once('w4', age > 48 && !D.load, 'Fill the can with worms, then release them all at once!', 7) || once('w5', st.full > 26, 'Your worms are stuffed! Land and bites count less until they digest.', 6); }
   }
 
   // ------------------------------------------------------------- modes
@@ -144,6 +149,7 @@ export class Hud {
   // ---- sending worms
   send(t, n, rep) {
     if (!this.canPlay()) return; const Q = WORMS[t], st = this.sim.st; if (st.ot) { if (!rep) { this.say('error'); this.tip('Last call! No new worms. Win with what is out there.', 3); } return; } if (!rep) this.about(Q);
+    if (Q.free && this.sim.prog < RULES.wake) { if (!rep) { this.say('error'); this.tip('Shhh! She sleeps until ' + mmss((st.len * (1 - RULES.wake)) / TPS) + ' is left on the clock. Save up!', 4); } return; }
     if (Q.free && (this.loading || n.classList.contains('used'))) { if (!rep) { this.say('error'); this.tip(this.loading ? 'The sandworm does not fit in the can.' : 'One sandworm at a time. It gets jealous.', 3); } return; }
     if (this.cash < Q.cost) { if (!rep || rep % 6 === 1) this.poor(n), rep || this.say('error'); return; }
     if (this.loading) { if (this.P.q.length >= QUEUE_MAX) return this.tip('The can is full. Let them out!', 3); this.cmd({ k: 'load', t, n: 1 }, Q.cost); this.did.load = 1; } else { this.cmd({ k: 'send', t, l: this.v.lane, n: 1 }, Q.cost); this.did.sent = 1; }
@@ -258,11 +264,14 @@ export class Hud {
     const m = this.match; if (!m) return; const st = m.sim.st, name = (i) => m.players[i]?.name || 'Somebody', mine = e.by === this.me, B = e.b && m.sim.birds.get(e.b), birds = this.side === 'birds';
     switch (e.e) {
       case 'place': if (B?.o === this.me && !this.mode) this.v.ghost = null; break;
-      case 'rain': if (e.on) this.banner(birds ? 'Rain! Seed delivery!' : this.side === 'worms' ? 'Rain! Worms get paid!' : 'Rain!', 'blue'); break;
+      case 'rain': if (e.on && this.me < 0) this.banner('Rain!', 'blue'); break;
       case 'up': if (e.dino && B) this.banner((B.o === this.me ? '' : name(B.o) + ': ') + fullName(B) + '!', 'dino', 2.4); break;
       case 'fuse': if (B) this.banner('It is a ' + hybridName(B.t, B.t2) + '!', 'dino', 2.2); else { const q = st.B.find((b) => b.x === e.x && b.y === e.y); if (q) this.banner('It is a ' + hybridName(q.t, q.t2) + '!', 'dino', 2.2); } break;
       case 'mega': this.banner(BIRDS[e.type].mega.n.toUpperCase() + '!', 'dino', 3); buzz(80); break;
       case 'quake': this.banner('SANDWORM!', 'pink', 2.2); buzz(60); break;
+      case 'wake': this.banner('The sandworm is awake!', 'pink', 2.4); buzz(40); this.cards.sandworm?.classList.add('fresh'); setTimeout(() => this.cards.sandworm?.classList.remove('fresh'), 9000); this.tip(birds ? 'The sandworm woke up. Keep your strongest birds near the nest!' : this.side === 'worms' ? 'She woke up! Buy the sandworm and drive her with your finger.' : 'Now it gets serious.', 6); break;
+      case 'home': if (mine) this.tip('She is full and digs herself home. Burp!', 4); break;
+      case 'paid': if (mine) { const few = e.k < 0.5; this.banner((birds ? 'Rain! Seeds! +' : 'Rain! +') + money(e.c), 'blue'); if (few && (this.did.few = (this.did.few || 0) + 1) < 3) this.tip('Rain pays for the worms you sent. You sent few, so you get only ' + money(e.c) + '.', 5); } break;
       case 'barrage': if (e.n >= 10 && (birds || mine)) this.banner(mine ? e.n + ' worms, go go go!' : 'Look out! ' + e.n + ' worms!', 'pink'); break;
       case 'tunnel': if (birds) this.banner('The ground is shaking...', 'pink'); break;
       case 'overtime': this.cancel(true); if (this.loading) this.load(false); this.banner('LAST CALL!', 'pink', 2.4); this.tip(birds ? 'No more worms are coming. Hold on!' : 'No more sending. Win with what is out there!', 5); break;
