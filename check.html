@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Early Bird phone check</title>
+<meta http-equiv="Cache-Control" content="no-store">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <style>
@@ -25,11 +26,15 @@
 <body>
 <main>
   <h1>Phone check</h1>
-  <div id="verdict" class="card wait">Checking, give it 10 seconds...</div>
+  <div id="verdict" class="card wait">Starting...</div>
+  <noscript><div class="card bad">JavaScript is switched off in this browser.</div></noscript>
   <div class="card"><b>Phones here right now</b><ul id="phones"><li>Looking...</li></ul><small>Open this page on a second phone. Both should show up on both screens.</small></div>
   <button id="copy">Copy my result</button>
   <div class="card"><b>Details</b><ul id="rows"></ul></div>
 </main>
+<script>
+window.onerror = (m, f, l) => { const v = document.getElementById('verdict'); v.className = 'card bad'; v.textContent = 'Problem on this phone: ' + m + ' (line ' + l + ')'; window.broken = 1; };
+</script>
 <script>
 {
 const $ = (id) => document.getElementById(id), ua = navigator.userAgent;
@@ -71,10 +76,12 @@ const row = (a, b) => { const li = document.createElement('li'), x = document.cr
 const NAMES = { A: 'Relay A', B: 'Relay B', C: 'Relay C', D: 'Relay D', P: 'Direct link helper', R: 'Direct link' }, t0 = Date.now();
 const code = () => kind + ' ' + Object.keys(res).map((k) => k + ':' + (res[k].rt?.length ? med(res[k].rt) + '/' + worst(res[k].rt) + 'ms ' + res[k].rt.length + 'of' + res[k].sent : res[k].state)).join(' ') + ' phones:' + [...peers.values()].map((p) => p.kind).join('+');
 function draw() {
+  if (window.broken) return;
   const now = Date.now(); for (const [id, p] of peers) if (now - p.t > 5000) peers.delete(id);
   const good = Object.keys(RELAYS).filter((k) => res[k].rt?.length > 10), v = $('verdict'), sec = (now - t0) / 1000;
   if (good.length) { const best = Math.min(...good.map((k) => med(res[k].rt))); v.className = 'card ok'; v.textContent = (peers.size > 1 ? 'Phones can see each other! ' : 'This phone works! ') + good.length + ' of 4 relays, ' + best + ' ms'; }
-  else if (sec > 14) { v.className = 'card bad'; v.textContent = 'No relay got through on this network. Try again on mobile data.'; }
+  else if (sec <= 14) { v.className = 'card wait'; v.textContent = kind + ': checking... ' + Math.ceil(14 - sec); }
+  else { v.className = 'card bad'; v.textContent = 'No relay got through on this network. Try again on mobile data.'; }
   $('phones').replaceChildren(...(peers.size ? [...peers].sort().map(([id, p]) => row(p.kind, id === me ? 'this phone' : 'connected')) : [row('Looking...', '')]));
   $('rows').replaceChildren(...Object.keys(res).map((k) => row(NAMES[k], res[k].rt?.length ? med(res[k].rt) + ' ms, worst ' + worst(res[k].rt) : res[k].state)));
 }
