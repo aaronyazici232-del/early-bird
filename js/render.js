@@ -170,7 +170,7 @@ export class Renderer {
       case 'snipe': this.beams.push({ k: 'tracer', pts: ev.pts, life: 1, sp: 6, mark: ev.mark }); return;
       case 'zap': this.beams.push({ k: 'zap', pts: ev.pts, life: 1, sp: 4.5 }); this.fx.event(ev, { mine, side: view.side }); return;
       case 'cone': this.beams.push({ k: 'cone', x: ev.x, y: ev.y, lx: ev.lx, ly: ev.ly, r: ev.r, blue: ev.blue, life: 1, sp: 4 }); return;
-      case 'pulse': this.beams.push({ k: 'ring', x: ev.x, y: ev.y, r: ev.r, c: ev.k === 'freeze' ? '#eafcff' : '#9fe6ff', life: 1, sp: ev.k === 'freeze' ? 1.8 : 3 }); return;
+      case 'pulse': this.beams.push({ k: 'ring', x: ev.x, y: ev.y, r: ev.r, c: ev.k === 'freeze' ? '#eafcff' : '#9fe6ff', life: 1, sp: ev.k === 'freeze' ? 1.8 : 3 }); break;
       case 'emote': this.emote(ev.by, ev.k, sim); return;
       case 'bite': { const R = this.b.get(ev.b); if (R) R.hurt = 0.12; mine = own(ev.by); break; }
       case 'nestHit': this.nestHurt = sim.st.tick; mine = own(ev.by); break;

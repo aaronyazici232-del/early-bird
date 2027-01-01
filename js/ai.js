@@ -23,7 +23,7 @@ const SKILL = [
 // what the balance lab can turn
 export const GENES = {
   birds: { gate: 1, friend: 0.45, risk: 0.5, bestie: 1, combo: 1, tank: 1, heal: 1, cash: 1, slow: 1, same: 0.76, nest: 1, cap: 15, panic: 1, safe: 1, fly: 5.5 },
-  worms: { land: 1, nest: 1, worth: 0.25, mut: 1, feed: 0.3, keep: 30, mass: 1, nibble: 0.55, dream: 0.95, storm: 1, crowd: 4, dense: 1.6, fire: 2, bossy: 0.48, bites: 0.5, hooks: 0.91, boom: 0.2, stay: 2, trust: { wiggler: 0.49, gummy: 1.05, nightcrawler: 1.62, tapeworm: 1.28, inchworm: 2.5, hookworm: 2.12, giga: 2.5 } },
+  worms: { land: 1, nest: 1, worth: 0.25, mut: 1, feed: 0.3, keep: 30, mass: 1, nibble: 0.55, dream: 0.95, storm: 1, mob: 1, crowd: 4, dense: 1.6, fire: 2, bossy: 0.35, bites: 0.5, hooks: 0.81, boom: 0.2, stay: 0.64, trust: { wiggler: 0.44, gummy: 0.81, nightcrawler: 1.07, tapeworm: 0.49, inchworm: 2.5, hookworm: 1.31, giga: 2.5 } },
 };
 const HAHA = 0, NICE = 1, EWW = 2, HELP = 3, YUM = 4, UHOH = 5, HONK = 6, GG = 7;
 
@@ -93,14 +93,14 @@ function look(sim) { let v = VIEWS.get(sim); if (!v) VIEWS.set(sim, (v = new Vie
 class View {
   constructor(sim) {
     this.k = know(sim); const z = () => new Array(this.k.nl).fill(0); this.tick = -1; this.press = z().fill(1); this.wave = z(); this.bit = 0; this.leak = 0; this.lost = 0; this.sneak = 0; this.boss = 0; this.small = 0; this.back = 0;
-    this.info = new Map(); this.birds = []; this.def = null; this.near = []; this.best = new Map(); this.news = []; this.storm = []; this.free = null; this.nw = sim.st.P.filter((p) => p.side === 'worms').length || 1;
+    this.info = new Map(); this.birds = []; this.def = null; this.near = []; this.best = new Map(); this.news = []; this.storm = []; this.call = null; this.free = null; this.nw = sim.st.P.filter((p) => p.side === 'worms').length || 1;
   }
   listen(sim) {                                                  // running averages of what just happened, per second
     this.tick = sim.st.tick; this.bit *= 0.992; this.leak *= 0.992; this.lost *= 0.9985; this.sneak *= 0.9992; this.boss *= 0.9992; this.small *= 0.9992; this.back *= 0.995;
     for (const e of sim.ev) {
       if (e.e === 'bite') { this.bit += e.d * 0.16; this.back += e.cash * 0.1; } else if (e.e === 'nestHit') { this.leak += e.d * 0.16; this.back += e.cash * 0.1; } else if (e.e === 'eaten') { this.lost += 1; this.tell('eaten', e.by, e.own, e.tier); }
       else if (e.e === 'spawn') { const Q = WORMS[e.type]; this.press[e.lane] += Q.cost * 0.01; this.wave[e.lane] += Q.cost; if (Q.big) this.boss += Q.cost; else this.small += Q.cost; if (Q.free) this.tell('sand', e.by, -1, 5); }
-      else if (e.e === 'pop') { if (e.type === 'giga' || e.type === 'sandworm') this.tell('boss', e.by, -1, 5); } else if (e.e === 'barrage' && e.n >= 20) this.tell('barrage', e.by, -1, 3); else if (e.e === 'tunnelOpen') this.tell('tunnel', e.by, -1, 3); else if (e.e === 'power' && e.k === 'flyby') this.storm[e.by] = this.tick;
+      else if (e.e === 'pop') { if (e.type === 'giga' || e.type === 'sandworm') this.tell('boss', e.by, -1, 5); } else if (e.e === 'barrage') { if (e.n >= 8) this.call = { t: this.tick, l: e.lane, by: e.by }; if (e.n >= 20) this.tell('barrage', e.by, -1, 3); } else if (e.e === 'tunnelOpen') this.tell('tunnel', e.by, -1, 3); else if (e.e === 'power' && e.k === 'flyby') this.storm[e.by] = this.tick;
     }
     for (let l = 0; l < this.press.length; l++) { this.wave[l] *= 0.99; if (this.tick % 20 === 0) this.press[l] = 1 + (this.press[l] - 1) * 0.985; }
     if (this.tick % 10 === 0) for (const w of sim.st.Wm) if (WORMS[w.t].sneak && (w.m === CHEW || w.m === NEST)) this.sneak += 0.2;
@@ -209,7 +209,7 @@ export class Bot {
   healGain(v, x, y, f) { let m = 0, lack = 0, all = 1; for (const i of v.birds) { if (i.b.t === 'dove' || d2(x, y, i.b.x, i.b.y) > f.r * f.r) continue; const other = v.birds.some((q) => q.b.t === 'dove' && (q.b.x !== x || q.b.y !== y) && d2(q.b.x, q.b.y, i.b.x, i.b.y) < q.r * q.r); m += (other ? 0.15 : 1) * i.expo * (i.s.taunt ? 1.6 : 1); lack += i.b.mx - i.b.hp; all += i.b.mx; } return f.pw.heal * Math.min(7, m) * 4 * this.g.heal * (0.3 + Math.min(0.8, (2 * lack) / all) + Math.min(0.8, v.bit / 35)); }
   cashGain(ref, rate, left, stress) { return ref * Math.max(0, rate * left * 0.5) * this.g.cash * (0.6 + 0.4 * this.greed) * (1 - stress) * (1 - stress); }
   // could the weakest lane stop the wave that is to be expected by now? 1 = just about
-  safety(sim, st, v) { const pr = sim.prog; let m = 1e9; for (let l = 0; l < v.k.nl; l++) m = Math.min(m, v.D[l]); return (m * 2.5) / (v.k.g.spd * (350 + 500 * pr + 2600 * pr * pr) * (WORMS.wiggler.hp / WORMS.wiggler.cost) * 0.55 * (0.85 + 0.75 * pr + R.tough * pr * pr) * st.F * this.g.safe); }
+  safety(sim, st, v) { const pr = sim.prog; let m = 1e9; for (let l = 0; l < v.k.nl; l++) m = Math.min(m, v.D[l]); return (m * 2.5) / (v.k.g.spd * (350 + 500 * pr + 2600 * pr * pr) * (WORMS.wiggler.hp / WORMS.wiggler.cost) * 0.55 * (0.85 + 0.75 * pr + R.tough * pr * pr) * st.gang * st.F * this.g.safe); }
   danger(st, v) { let hp = 0; for (const b of st.B) hp += b.hp; return clamp((v.bit * 9) / (hp + 250) + (v.leak * 14) / (st.nest.hp + 80) + v.lost * 0.1 + Math.max(0, st.land - 65) / 60 + (st.nest.hp / st.nest.mx < 0.35 ? 0.2 : 0), 0, 1); }
 
   // the main question: what is the best thing to buy, now or after saving for a while?
@@ -219,11 +219,12 @@ export class Bot {
     const add = (gain, cost, first, cmd, tag) => { const wait = Math.max(0, cost - cash) / inc; if (gain > 0 && wait < left * 0.8) goals.push({ v: ((gain / cost) * this.slip() * calm) / (calm + wait), first, cmd, tag }); };
     let star = null; if (L && !mine.some((b) => b.tier >= 3 || b.t2)) for (const b of mine) if (b.t !== 'goose' && b.t !== 'dove' && b.t !== 'magpie' && (!star || b.tier > star.tier || (b.tier === star.tier && b.t === this.fav))) star = b;
     // ---- better birds
+    const elite = {}; for (const b of st.B) if (b.tier >= 3) elite[b.t] = (elite[b.t] || 0) + 1;
     for (const b of mine) {
       const i = v.info.get(b.id); if (!i) continue; const pals = this.pals(v, b.x, b.y, i.r, i);
       if (b.t2) { if (b.hy < HYBRID_UP.length && L >= 2) { const f = (h) => this.worth(b.t, form(b.t, 3, b.spec, 0, b.t2, b.spec2, h), 3, i.c, v, lw, b.x, b.y, pals, i); add((f(b.hy + 1) - f(b.hy)) * 1.1, HYBRID_UP[b.hy].c, HYBRID_UP[b.hy].c, { k: 'up', b: b.id, s: 0 }, 'hybrid'); } continue; }
       if (b.tier >= 5 || (L === 0 && b.tier >= 3 && this.rnd() < 0.8)) continue;
-      const base = form(b.t, b.tier, b.spec, 0), now = this.worth(b.t, base, b.tier, i.c, v, lw, b.x, b.y, pals, i), pet = (b.t === this.fav ? 1.25 : 1) * this.like(b.t).v * (b.hp / b.mx < 0.35 && danger > 0.3 ? 0.5 : 1) * (b === star && mine.length > 2 ? 3.5 : 1);
+      const base = form(b.t, b.tier, b.spec, 0), now = this.worth(b.t, base, b.tier, i.c, v, lw, b.x, b.y, pals, i), pet = (b.t === this.fav ? 1.25 : 1) * this.like(b.t).v * (b.hp / b.mx < 0.35 && danger > 0.3 ? 0.5 : 1) * (b === star && mine.length > 2 ? 3.5 : 1) * Math.pow(0.82, Math.max(0, (elite[b.t] || 0) - (b.tier >= 3 ? 1 : 0)));      // variety
       for (const sp of b.spec >= 0 ? [b.spec] : b.tier + this.sk.deep > 2 ? [0, 1] : [0]) {
         let cost = 0, first = 0; const ups = upgradesOf(b.t, sp), side = b.spec >= 0 ? 1 : sp ? 2 - this.like(b.t).ab : this.like(b.t).ab;
         for (let n = 1; n <= this.sk.deep && b.tier + n <= 5; n++) {
@@ -291,7 +292,7 @@ export class Bot {
   }
 
   // ================================================================ worms
-  facts(sim, st, p) { const pr = sim.prog, m = p.mut; return { pr, hp: (1 + 0.2 * m.skin) * (0.85 + 0.75 * pr + R.tough * pr * pr), bi: 1 + 0.16 * m.teeth, pay: R.bitePay * (1 + R.hunger * pr) * (1 + 0.08 * m.teeth) * st.wp * p.hc, v: this.v.k.g.spd * (1 + 0.08 * m.slime), F: st.F, storms: this.v.storms(st), mama: ((13 + 24 * pr) * (st.nest.lvl >= 2 ? 3 : 1)) / 0.65 }; }
+  facts(sim, st, p) { const pr = sim.prog, m = p.mut; return { pr, hp: (1 + 0.2 * m.skin) * (0.85 + 0.75 * pr + R.tough * pr * pr) * st.gang, bi: 1 + 0.16 * m.teeth, pay: R.bitePay * (1 + R.hunger * pr) * (1 + 0.08 * m.teeth) * st.wp * p.hc, v: this.v.k.g.spd * (1 + 0.08 * m.slime), F: st.F, storms: this.v.storms(st), mama: ((13 + 24 * pr) * (st.nest.lvl >= 2 ? 3 : 1)) / 0.65 }; }
   // what a group would earn on a lane (D = its defence) when it starts at distance s0: a rough battle, bird by bird
   foresee(x, D, s0, c, st) {
     let cost = 0, n = 0; for (const t in c) { cost += WORMS[t].cost * c[t]; n += c[t]; } const r = { cost, cash: 0, worth: 0, land: 0, nest: 0 }; if (!n) return r; const kinds = Object.keys(c), many = kinds.some((t) => c[t] >= 8) ? 1.2 : 1;
@@ -335,11 +336,11 @@ export class Bot {
     return out;
   }
   // best group and lane for M dollars, perhaps out of a surprise tunnel behind the strongest birds
-  plan(sim, st, p, v, M, dig) {
+  plan(sim, st, p, v, M, dig, only = -1) {
     const x = this.facts(sim, st, p), D = v.defence(), k = v.k, cash = (r, like) => (this.score(r, sim, st) + r.cost) * like - r.cost; let best = null;
     for (const c of this.recipes(M)) {
-      let like = 1, heads = 0; for (const t in c) { heads += c[t]; if (t === this.fav) like *= 1.18; like *= 1 - Math.min(0.25, (this.tired[t] || 0) * 0.06) / Object.keys(c).length; } like *= 1 + Math.min(0.5, heads / 80);                            // crowds are more fun
-      for (let l = 0; l < k.nl; l++) { const r = this.foresee(x, D[l], 0, c, st), u = cash(r, like * this.slip() * (1 + Math.min(0.15, v.wave[l] / 6000))); if (!best || u > best.u) best = { c, l, u, r, tun: null }; }
+      let like = 1, heads = 0; for (const t in c) { heads += c[t]; if (t === this.fav) like *= 1.18; like *= 1 - Math.min(0.25, (this.tired[t] || 0) * 0.06) / Object.keys(c).length; } like *= 1 + this.g.mob * Math.min(0.5, heads / 80);                            // crowds are more fun
+      for (let l = 0; l < k.nl; l++) { if (only >= 0 && l !== only) continue; const r = this.foresee(x, D[l], 0, c, st), u = cash(r, like * this.slip() * (1 + Math.min(0.15, v.wave[l] / 6000))); if (!best || u > best.u) best = { c, l, u, r, tun: null }; }
     }
     if (dig && best) for (let l = 0; l < k.nl; l++) for (let f = 0.14; f < 0.6; f += 0.075) { const L = k.lanes[l], r = this.foresee(x, D[l], f * L.len, best.c, st), u = cash(r, this.slip()), j = Math.round((f * L.len) / SEG); if (u > best.u + Math.abs(best.u) * 0.08 + 15) best = { c: best.c, l, u, r, tun: { x: L.X[j], y: L.Y[j] } }; }
     return best;
@@ -348,11 +349,13 @@ export class Bot {
   // what to send: a real push when there is enough money for one, and small groups that pay for themselves in between
   brew(sim, st, p, v, out) {
     if (this.push) { this.launch(sim, st, p, out); return; } const left = sim.left, L = this.level, pr = sim.prog, cash = p.cash - (left > 20 ? this.g.keep : 0), last = (st.tick - (this.mem.last ?? -2000)) / TPS, end = left < 24; if (st.ot || cash < 25) return;
-    if (L === 0) { if (this.rnd() < 0.25 || cash < 60 + 300 * this.rnd() * (0.5 + pr)) return; const C = this.recipes(Math.min(cash, 1100) * (0.5 + 0.5 * this.rnd())), c = C[(this.rnd() * C.length) | 0]; if (c) this.order({ c, l: (this.rnd() * v.k.nl) | 0, tun: null }, out, st); return; }
+    if (L === 0) { if (this.rnd() < 0.4 || cash < 60 + this.flow(st, p) * 20 * this.rnd()) return; const C = this.recipes(Math.min(cash, 1300) * (0.25 + 0.4 * this.rnd())), c = C[(this.rnd() * C.length) | 0]; if (c) this.order({ c, l: (this.rnd() * v.k.nl) | 0, tun: null }, out, st); return; }
     const inc = this.flow(st, p); if (st.tick > 400 && !end && this.mutate(sim, p, cash, inc, out)) return; const save = this.giant(sim, st, p, v, cash, inc, out); if (out.length) return;
     // a crowd every few seconds; a smaller one while saving for the sandworm
-    const goal = clamp(inc * 9 * this.g.mass * (0.55 + 0.45 * this.bold) * [1, 1, 1.1, 1.2][L], 130 * p.sh, 5200); if (!end && (save ? last < 10 || cash < goal * 0.5 : cash < goal && last < 26)) return;
-    const q = this.plan(sim, st, p, v, Math.min(save ? cash * 0.4 : cash, 6000), !end && !save && this.ready(p, st, 'tunnel')); if (q) { this.mem.last = st.tick; this.order(q, out, st); }
+    const goal = clamp(inc * 9 * this.g.mass * (0.55 + 0.45 * this.bold) * [1, 1, 1.3, 2.1][L], 130 * p.sh, 6000);
+    // teamwork: when somebody on this side starts a wave, join in on the same lane
+    const call = v.nw > 1 && v.call && v.call.by !== this.i && st.tick - v.call.t < 60 && (this.mem.join || 0) < v.call.t ? v.call : null; if (!end && (save ? last < 10 || cash < goal * 0.5 : cash < goal * (call ? 0.35 : 1) && last < 26)) return;
+    const q = this.plan(sim, st, p, v, Math.min(save ? cash * 0.4 : cash, 6000), !end && !save && !call && this.ready(p, st, 'tunnel'), call ? call.l : -1); if (q) { this.mem.last = st.tick; if (call) this.mem.join = st.tick; else if (!save) v.call = { t: st.tick, l: q.l, by: this.i }; this.order(q, out, st); }
   }
   // turn a plan into commands: small groups crawl straight away, big ones are loaded and released together
   order(q, out, st) {
@@ -369,7 +372,7 @@ export class Bot {
     if (sim.prog > 0.42 || left < 90) { this.mem.sand = st.tick + 1300; out.push({ k: 'send', t: 'sandworm', l: (this.rnd() * v.k.nl) | 0, n: 1 }); } return false;
   }
   mutate(sim, p, cash, inc, out) {
-    const spend = cash + inc * sim.left; let best = null, bv = 1; for (const t in MUTATIONS) { const k = p.mut[t]; if (k >= 5) continue; const c = MUTATIONS[t].c[k] * p.sh; if (c > cash) continue; const g = t === 'skin' ? 0.2 / (1 + 0.2 * k) : t === 'teeth' ? 0.16 / (1 + 0.16 * k) + 0.05 : 0.09 / (1 + 0.08 * k), u = (g * (spend - c) * 0.42 * this.g.mut * this.like(t).v * this.slip()) / c; if (u > bv) { bv = u; best = t; } }
+    const spend = cash + inc * sim.left; let best = null, bv = 1.5; for (const t in MUTATIONS) { const k = p.mut[t]; if (k >= 5) continue; const c = MUTATIONS[t].c[k] * p.sh; if (c > cash) continue; const g = t === 'skin' ? 0.2 / (1 + 0.2 * k) : t === 'teeth' ? 0.16 / (1 + 0.16 * k) + 0.05 : 0.09 / (1 + 0.08 * k), u = (g * (spend - c) * 0.42 * this.g.mut * this.like(t).v * this.slip()) / c; if (u > bv) { bv = u; best = t; } }
     if (best) out.push({ k: 'mut', t: best }); return !!best;
   }
 
