@@ -39,7 +39,7 @@ function fresh(cfg) {
   const len = clamp(+cfg.len || 8, 2, 30), nb = cfg.players.filter((p) => p.side === 'birds').length || 1, nw = cfg.players.filter((p) => p.side === 'worms').length || 1;
   const F = 1 + R.teamScale * (Math.max(nb, nw) - 1), pace = clamp(8 / len, 0.7, 1.7);
   const st = {
-    v: 1, map: cfg.map, seed: cfg.seed | 0, rng: (cfg.seed | 0) ^ 0x5bd1e995, tick: 0, nid: 1, len: T(len * 60), F, pace, ot: 0, over: '', why: '', endT: 0,
+    v: 1, map: cfg.map, seed: cfg.seed | 0, rng: (cfg.seed | 0) ^ 0x5bd1e995, tick: 0, nid: 1, len: T(len * 60), F, pace, wp: 1 + (pace - 1) * R.wormPace, ot: 0, over: '', why: '', endT: 0,
     nest: { hp: 0, mx: 0, lvl: 0, cd: 0, at: -99, lx: 0, ly: -1 }, land: 0, loan: 0, brokeT: 0, rain: 0, rains: 0, nextRain: T(R.rainEvery),
     P: [], B: [], Wm: [], S: [], Z: [], duo: [], strikes: [],
   };
@@ -233,7 +233,7 @@ export class Sim {
   // ---------------------------------------------------------------- worms: birth, pain, death
   spawn(pi, t, ln, f, x, y, s) {
     const st = this.st, Q = WORMS[t], p = st.P[pi], L = this.g.lanes[ln], m = p.mut, has = (id) => (f >> BARRAGE.findIndex((b) => b.id === id)) & 1;
-    let hp = Q.hp * (1 + 0.2 * m.skin) * (0.85 + 0.75 * this.prog); if (f && has('house')) hp *= 1.25;
+    let hp = Q.hp * (1 + 0.2 * m.skin) * (0.85 + 0.75 * this.prog + R.tough * this.prog * this.prog); if (f && has('house')) hp *= 1.25;
     let sp = Q.spd * (1 + 0.08 * m.slime) * (0.95 + rand(st) * 0.1); if (f && has('conga')) sp *= 1.2;
     const w = { id: st.nid++, o: pi, t, l: ln, s: s ?? 0, off: (rand(st) - 0.5) * (PATH_W - Math.min(30, Q.r * 2)) * 0.8, x: x ?? L.X[0], y: y ?? L.Y[0], dx: 0, dy: 0, hp, mx: hp, sh: 0, sp, bi: 1 + 0.16 * m.teeth, m: PATH, b: 0, slot: 0, stay: 0, skip: [], ag: st.tick + 10, bt: 0, ab: st.tick + 20, e: [0, 0, 0, 0, 0, 0], bd: 0, pd: 0, frz: 0, stn: 0, cnf: 0, slo: 0, wk: 0, stp: 0, mk: 0, rev: 0, rage: 0, bur: 0, rx: 0, cp: 0, wait: 0, ride: 0, rid: 0, f: 0 };
     if (f) {
@@ -352,11 +352,11 @@ export class Sim {
   }
   money() {
     const st = this.st, t = st.tick, pr = this.prog, P = st.P;
-    for (const p of P) { const a = (p.side === 'birds' ? R.trickleBirds : st.ot ? 0 : R.trickleWorms) * (1 + R.grow * pr * pr) * p.sh * p.hc * st.pace * DT; p.cash += a; p.st.earned += a; }
+    for (const p of P) { const a = (p.side === 'birds' ? R.trickleBirds : st.ot ? 0 : R.trickleWorms) * (1 + R.grow * pr * pr) * p.sh * p.hc * (p.side === 'birds' ? st.pace : st.wp) * DT; p.cash += a; p.st.earned += a; }
     if (st.rain > 0) { st.rain--; if (st.rain === 0) this.emit({ e: 'rain', on: false }); else if (t % 10 === 0) for (const w of st.Wm) if (!w.dead && w.m !== RIDE && w.bur <= t) this.element(w, 'water', 0.8, 0, -1); }
     if (t >= st.nextRain && !st.ot) {
       st.nextRain += T(R.rainEvery); st.rain = T(R.rainFor); st.rains++; this.emit({ e: 'rain', on: true });
-      for (let i = 0; i < P.length; i++) { const p = P[i], [a, b] = p.side === 'birds' ? R.seedPay : R.rainPay; this.pay(i, Math.round((a + (b - a) * pr) * p.sh * p.hc * st.pace)); }
+      for (let i = 0; i < P.length; i++) { const p = P[i], [a, b] = p.side === 'birds' ? R.seedPay : R.rainPay; this.pay(i, Math.round((a + (b - a) * pr) * p.sh * p.hc * (p.side === 'birds' ? st.pace : st.wp))); }
     }
   }
   births() {
@@ -469,7 +469,7 @@ export class Sim {
   bite(b, dmg, w, noThorn) {
     if (!b || b.gone) return 0; const st = this.st, s = this.stats.get(b.id), p = st.P[w.o]; let d = dmg * (1 - s.armor);
     if (b.sh > 0) { const a = Math.min(b.sh, d); b.sh -= a; d -= a; }
-    d = Math.min(d, b.hp); b.hp -= d; const cash = d * R.bitePay * this.hungerPay() * (1 + 0.08 * p.mut.teeth) * st.pace * p.hc; this.pay(w.o, cash);
+    d = Math.min(d, b.hp); b.hp -= d; const cash = d * R.bitePay * this.hungerPay() * (1 + 0.08 * p.mut.teeth) * st.wp * p.hc; this.pay(w.o, cash);
     if (p.mut.teeth >= 5) b.ven = st.tick + T(3);
     this.emit({ e: 'bite', x: b.x, y: b.y, b: b.id, d, cash, by: w.o });
     if (s.thorns && !noThorn && !w.dead) this.hurt(w, s.thorns, b.o, 1, 'plain', b);
@@ -481,7 +481,7 @@ export class Sim {
     return d;
   }
   nestBite(d, w) {
-    const st = this.st, n = st.nest; d = Math.min(d * (0.85 + 0.5 * this.prog), n.hp); n.hp -= d; const cash = d * R.nestPay * st.pace; this.pay(w.o, cash); this.emit({ e: 'nestHit', d, cash, by: w.o, x: w.x, y: w.y });
+    const st = this.st, n = st.nest; d = Math.min(d * (0.85 + 0.5 * this.prog), n.hp); n.hp -= d; const cash = d * R.nestPay * st.wp; this.pay(w.o, cash); this.emit({ e: 'nestHit', d, cash, by: w.o, x: w.x, y: w.y });
     if (n.lvl >= 3 && !w.dead) this.hurt(w, 14 + 26 * this.prog, -2, 1, 'plain');
   }
 

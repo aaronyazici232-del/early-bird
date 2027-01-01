@@ -23,7 +23,8 @@ export class Menus {
   say(s) { this.app.audio.ui(s); }
   hide() { this.name = ''; this.root.classList.add('hide'); clear(this.root); }
   show(name, p = {}) { this.name = name; this.par = p; this.root.classList.remove('hide'); clear(this.root); this.root.className = 'scr-' + name; this.status_ = null; (this[name] || this.title).call(this, p); }
-  page(title, back, kids, foot) { const body = el('div.body.scroll', el('div.in', kids)); add(this.root, [el('header', [back ? press(el('button.ic', { 'aria-label': 'Back' }, icon('back', 28)), () => { this.say('close'); back(); }) : el('span.ic0'), el('h1', title), el('span.ic0')]), body, foot ? el('footer', foot) : '']); return body; }
+  back() { const v = this.root.querySelector('.sheet'); if (v) return v.remove(); if (this.name === 'lobby') return this.app.toast('To leave the room, tap the arrow'); if (this.name && this.name !== 'title' && this.goBack) { this.say('close'); this.goBack(); } }
+  page(title, back, kids, foot) { this.goBack = back; const body = el('div.body.scroll', el('div.in', kids)); add(this.root, [el('header', [back ? press(el('button.ic', { 'aria-label': 'Back' }, icon('back', 28)), () => { this.say('close'); back(); }) : el('span.ic0'), el('h1', title), el('span.ic0')]), body, foot ? el('footer', foot) : '']); return body; }
 
   // ------------------------------------------------------------- title
   title() {
@@ -57,8 +58,11 @@ export class Menus {
   join(p) { this.msg = el('p.msg'); this.page('Join the game', () => { history.replaceState(null, '', location.pathname); this.app.go('title'); }, [el('div.card.mid', [el('p', 'You are invited to room'), el('div.bigcode', p.code)]), this.who(), this.msg], B('.go.huge', 'next', 'Join the game', () => this.enter(p.code), { id: 'm-join' })); }
   busy(t) { if (this.msg?.isConnected) { clear(this.msg); if (t) add(this.msg, [el('i.spin'), t]); } for (const b of this.root.querySelectorAll('.btn')) b.disabled = !!t; }
   async host() { if (!this.needName()) return; this.say('open'); this.busy('Calling the birds...'); try { await this.app.host(); } catch (e) { this.fail(e); } }
-  async enter(code) { if (!this.needName()) return; this.say('open'); this.busy('Looking for room ' + code + '...'); try { await this.app.join(code); history.replaceState(null, '', location.pathname); } catch (e) { if (e?.reason === 'notfound') { history.replaceState(null, '', location.pathname + location.search + '#' + code); if (await window.EB_CHECK?.()) return; } this.fail(e); } }
-  fail(e) { if (!this.msg?.isConnected) return; this.busy(''); this.say('error'); this.msg.textContent = { offline: 'No connection. Check your internet and try again.', notfound: 'No room with that code. Ask for the five letters again.', full: 'That room is full.' }[e?.reason] || 'That did not work. Try once more.'; if (!e?.reason) console.warn(e); }
+  async enter(code) {                                          // the first phone may be busy sending the link, so keep knocking for a while
+    if (!this.needName()) return; this.say('open'); const scr = this.name, t0 = Date.now(); this.busy('Looking for room ' + code + '...');
+    for (;;) { try { await this.app.join(code); history.replaceState(null, '', location.pathname); return; } catch (e) { if (this.name !== scr) return; if (e?.reason !== 'notfound' || Date.now() - t0 > 45000) { this.fail(e); return; } history.replaceState(null, '', location.pathname + location.search + '#' + code); if (await window.EB_CHECK?.()) return; this.busy('Nobody answers yet. The first phone needs the game open...'); await new Promise((r) => setTimeout(r, 400)); if (this.name !== scr) return; } }
+  }
+  fail(e) { if (!this.msg?.isConnected) return; this.busy(''); this.say('error'); this.msg.textContent = { offline: 'No connection. Check your internet and try again.', notfound: 'Nobody answered. Check the five letters, and keep the game open on the first phone.', full: 'That room is full.' }[e?.reason] || 'That did not work. Try once more.'; if (!e?.reason) console.warn(e); }
 
   link(code) { return location.origin + location.pathname.replace(/index\.html$/, '') + '#' + code; }
   lobby(l) {

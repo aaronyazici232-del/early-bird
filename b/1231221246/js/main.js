@@ -100,6 +100,11 @@ class App {
   boot() {
     this.applyQuality(); const un = () => audio.unlock(); for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, un, { passive: true });
     for (const e of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(e, (x) => x.preventDefault(), { passive: false }); document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || !e.target.closest?.('.scroll, input')) e.preventDefault(); }, { passive: false });
+    // a phone held sideways leaves no room for the yard (never while typing: some keyboards make the page look sideways)
+    const turn = () => { const o = screen.orientation?.type, land = o ? o.startsWith('landscape') : innerWidth > innerHeight; document.getElementById('turn').classList.toggle('hide', !(land && innerWidth > innerHeight && Math.min(screen.width, screen.height) < 500 && !/INPUT/.test(document.activeElement?.tagName))); };
+    turn(); addEventListener('resize', turn); addEventListener('orientationchange', () => { turn(); setTimeout(turn, 400); });
+    // the back swipe (Samsung) and the edge swipe (iPhone) must never throw anybody out of a match
+    addEventListener('pointerup', () => { if (!history.state?.eb) try { history.pushState({ eb: 1 }, ''); } catch {} }); addEventListener('popstate', () => { try { history.pushState({ eb: 1 }, ''); } catch {} if (this.match) this.hud.back(); else this.menus.back(); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && this.match) this.lock(); if (!document.hidden && !this.match && !this.net) window.EB_CHECK?.(); if (document.hidden && this.match && !this.match.online) this.pause(true), this.hud.paused?.(); });
     const code = /^#([A-HJ-NP-Z2-9]{5})$/i.exec(location.hash)?.[1]; (document.fonts?.load ? Promise.race([document.fonts.load('20px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).finally(() => { if (code && ONLINE) this.go('join', { code: code.toUpperCase() }); else this.go('title'); document.getElementById('boot')?.remove(); audio.music('menu'); requestAnimationFrame((t) => this.frame(t)); });
   }

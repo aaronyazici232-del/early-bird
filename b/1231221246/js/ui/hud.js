@@ -240,6 +240,7 @@ export class Hud {
     if (this.sheet?.k === 'shout') { this.say('close'); return this.cancel(); } this.cancel(true); this.say('open'); const team = this.match.players.map((p, i) => [p, i]).filter(([p, i]) => i !== this.me && p.side === this.side);
     this.open('shout', el('div.panel', [el('div.who', [el('div.nm', el('h3', 'Shout something')), this.xBtn()]), el('div.shouts', SHOUTS.map((s, i) => press(el('button.btn.small', s), () => { if (now() - (this.lastShout || 0) < 1500) return; this.lastShout = now(); this.cmd({ k: 'emote', n: i }); this.say('emote'); this.cancel(); }))), team.length ? el('div.gifts', team.map(([p, i]) => press(el('button.gift', { style: { '--c': COLORS[p.color % 8] } }, [icon('gift', 26), el('span', 'Give ' + p.name), el('b', '$100')]), () => { if (!this.canPlay() || !this.pay(100)) return; this.cmd({ k: 'gift', to: i, n: 100 }, 100); this.say('gift'); }))) : '']));
   }
+  back() { if (this.sheet?.k === 'pause') return; if (this.sheet || this.mode) { this.say('close'); this.cancel(); } else this.app.toast('To leave, tap the pause button'); }
   pauseSheet() {
     if (!this.match || this.sheet?.k === 'pause' || this.sim.st.over) return; this.cancel(true); if (this.me >= 0) this.app.pause(true); this.say('open'); this.paused();
   }
@@ -247,7 +248,7 @@ export class Hud {
     const m = this.match; if (!m || this.sheet?.k === 'pause') return; const S = this.app.settings, st = m.sim.st; let was = false;
     const tog = (k, a, b, full) => { const n = press(el('button.ic.big', { 'aria-label': k }), () => { this.app.saveSettings({ [k]: S[k] > 0 ? 0 : full }); this.say('tap'); draw(); }), draw = () => { clear(n).append(icon(S[k] > 0 ? a : b, 30)); n.classList.toggle('off', !(S[k] > 0)); }; draw(); return n; };
     const rows = ['birds', 'worms'].map((side) => el('div.team.' + side, [el('h4', side === 'birds' ? 'Birds' : 'Worms'), ...m.players.map((p, i) => [p, i]).filter(([p]) => p.side === side).map(([p, i]) => el('p', [el('i', { style: { background: COLORS[p.color % 8] } }), el('span', p.name), el('b', String(side === 'birds' ? st.P[i].st.kills : st.P[i].st.sent))]))]));
-    const back = () => { this.app.pause(false); this.closeSheet(); this.say('close'); }; let sure = 0; const quit = press(el('button.btn.bad', [icon('home', 26), 'Leave']), () => { if (!sure) { sure = 1; clear(quit).append('Really leave?'); return; } this.app.leave(); });
+    const back = () => { this.app.pause(false); this.closeSheet(); this.say('close'); }; let sure = 0; const quit = press(el('button.btn.bad', [icon('home', 26), 'Leave']), () => { if (!sure) { sure = 1; clear(quit).append('Really leave?'); return; } quit.disabled = true; const held = m.online && this.app.net?.match?.paused; if (held && held === (S.name || m.players[this.me]?.name)) { this.app.pause(false); setTimeout(() => this.app.leave(), 200); } else this.app.leave(); });
     this.open('pause', el('div.veil', el('div.card.pause', [el('h2', by ? by + ' paused' : 'Paused'), press(el('button.btn.go.wide', { id: 'b-resume' }, [icon('play', 26), 'Keep playing']), back), el('div.two', rows), el('div.setr', [tog('music', 'music', 'music', 0.6), tog('sfx', 'sound', 'mute', 0.9), quit])])), () => { if (m.paused) was = true; else if (was) this.closeSheet(); });
   }
 

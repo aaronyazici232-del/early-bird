@@ -3,12 +3,12 @@
 
 // ------------------------------------------------------------------ pacing and money
 export const RULES = {
-  startBirds: 700, startWorms: 560,
-  trickleBirds: 4.5, trickleWorms: 4.5,          // $ per second at the start
+  startBirds: 750, startWorms: 560,
+  trickleBirds: 5.5, trickleWorms: 5.5,          // $ per second at the start
   grow: 11,                                      // and (1 + grow) times as much at the end
   rainEvery: 60, rainFor: 6,                     // seconds
-  rainPay: [250, 2600],                           // worm money per rain, first .. last
-  seedPay: [250, 2400],                           // bird money per delivery
+  rainPay: [320, 3100],                           // worm money per rain, first .. last
+  seedPay: [320, 2900],                           // bird money per delivery
   bounty: 0.55,                                  // share of a worm's price paid to the bird that pops it
   bitePay: 0.5,                                 // $ per HP bitten off a bird, before hunger
   nestPay: 0.55,
@@ -16,8 +16,10 @@ export const RULES = {
   hunger: 1.7,                                   // bites pay (1 + hunger) times as much at the end
   insurance: 0.3,                                // share of a bird's value paid back when it is eaten
   sell: 0.65,
-  nestHp: 2400, landPer: [4, 5, 6.5, 8.5, 12, 18, 30],   // land % for an eaten bird by tier (mega last)
+  nestHp: 1800, landPer: [3, 4, 5.5, 7.5, 11, 17, 28],   // land % for an eaten bird by tier (mega last)
   brokeFor: 7, loan: 420,
+  tough: 4,                                      // worms hatch tougher and tougher: health x (0.85 + 0.75 p + tough p p), p = share of the match played
+  wormPace: 0.3,                                 // short games pay everybody faster, worms only this share of it: waves grow, birds stay
   teamScale: 0.3,                                // extra budget per side for every extra player
   handicap: [0.75, 0.9, 1, 1],                 // money factor for bots by level
 };
@@ -40,7 +42,7 @@ export const BIRDS = {
     A: [
       { n: 'Boom Eggs', d: 'Exploding eggs with a big blast.', c: 410, f: (s) => { w(s).dmg += 17; w(s).splash += 12; w(s).shot = 'bombegg'; w(s).ap = 1; s.hp += 60; } },
       { n: 'Egg Mortar', d: 'Lobs across half the map. Stuns.', c: 1000, f: (s) => { w(s).dmg += 18; w(s).splash += 5; w(s).stun = 0.35; s.range += 50; s.hp += 110; } },
-      { n: 'Tyrannosaurus Eggs', d: 'A T. rex that lays dynamite.', c: 2750, f: (s) => { w(s).dmg *= 2.3; w(s).splash += 16; w(s).n = 3; w(s).spread = 46; w(s).cd *= 0.9; s.hp += 700; s.w.push({ k: 'melee', dmg: 110, cd: 0.7, range: 74, n: 3, ap: 1 }); } },
+      { n: 'Tyrannosaurus Eggs', d: 'A T. rex that lays dynamite.', c: 2750, f: (s) => { w(s).dmg *= 1.8; w(s).splash += 14; w(s).n = 3; w(s).spread = 46; w(s).cd *= 0.9; s.hp += 700; s.w.push({ k: 'melee', dmg: 110, cd: 0.7, range: 74, n: 3, ap: 1 }); } },
     ],
     B: [
       { n: 'Egg Gatling', d: 'Fires eggs nonstop.', c: 400, f: (s) => { w(s).k = 'proj'; w(s).speed = 430; w(s).cd = 0.24; w(s).dmg = 10; w(s).splash = 18; s.hp += 60; } },
@@ -70,7 +72,7 @@ export const BIRDS = {
   },
   woodpecker: {
     name: 'Woodpecker', cost: 180, hp: 260, range: 74, trait: 'pierce', role: 'Armor cracker', blurb: 'Pecks like crazy at short range. Ignores armor.',
-    w: [{ k: 'melee', dmg: 8, cd: 0.3, range: 74, n: 1, ap: 1 }],
+    w: [{ k: 'melee', dmg: 10, cd: 0.3, range: 74, n: 1, ap: 1 }],
     up: [
       { n: 'Harder Beak', d: 'More damage per peck.', c: 130, f: (s) => { w(s).dmg += 4; } },
       { n: 'Espresso', d: 'Pecks 35% faster. Cannot sleep.', c: 200, f: (s) => { w(s).cd *= 0.74; s.range += 8; } },
@@ -108,14 +110,14 @@ export const BIRDS = {
   },
   owl: {
     name: 'Owl', cost: 280, hp: 160, range: 215, trait: 'crit', role: 'Sniper', blurb: 'Hits hard from very far. Spots sneaky worms.', detect: 1, tg: 1,
-    w: [{ k: 'snipe', shot: 'talon', dmg: 42, cd: 1.9, range: 215 }],
+    w: [{ k: 'snipe', shot: 'talon', dmg: 38, cd: 1.9, range: 215 }],
     up: [
       { n: 'Night Vision', d: 'Sees farther, hits harder.', c: 180, f: (s) => { s.range += 45; w(s).dmg += 18; } },
       { n: 'Sharp Talons', d: 'Cuts through armor.', c: 240, f: (s) => { w(s).ap = 1; w(s).cd *= 0.82; } },
     ],
     A: [
-      { n: 'Headhunter', d: 'Double damage to big worms.', c: 480, f: (s) => { w(s).big = 2; w(s).dmg += 45; s.hp += 40; } },
-      { n: 'Deadeye', d: 'Whole-map range. Stuns.', c: 1200, f: (s) => { s.range = 1200; w(s).dmg += 130; w(s).stun = 0.5; s.hp += 70; } },
+      { n: 'Headhunter', d: 'Double damage to big worms.', c: 480, f: (s) => { w(s).big = 2; w(s).dmg += 38; s.hp += 40; } },
+      { n: 'Deadeye', d: 'Whole-map range. Stuns.', c: 1200, f: (s) => { s.range = 1200; w(s).dmg += 105; w(s).stun = 0.5; s.hp += 70; } },
       { n: 'Owlociraptor', d: 'You never hear it coming.', c: 3050, f: (s) => { w(s).dmg *= 2.8; w(s).cd *= 0.72; w(s).hops = 3; s.hp += 650; } },
     ],
     B: [
@@ -165,7 +167,7 @@ export const BIRDS = {
   },
   penguin: {
     name: 'Penguin', cost: 210, hp: 230, range: 108, trait: 'ice', role: 'Freezer', blurb: 'Snowballs chill worms. Wet worms freeze solid.',
-    w: [{ k: 'proj', shot: 'snowball', dmg: 9, cd: 0.85, range: 108, speed: 330, splash: 22, el: 'ice', ep: 2.6 }],
+    w: [{ k: 'proj', shot: 'snowball', dmg: 10, cd: 0.85, range: 108, speed: 330, splash: 22, el: 'ice', ep: 2.6 }],
     up: [
       { n: 'Packed Snow', d: 'Harder, bigger snowballs.', c: 130, f: (s) => { w(s).dmg += 6; w(s).splash += 8; } },
       { n: 'Cold Feet', d: 'Chill lasts longer. Throws faster.', c: 200, f: (s) => { w(s).ep += 1.4; w(s).cd *= 0.8; s.range += 12; } },
@@ -203,7 +205,7 @@ export const BIRDS = {
   },
   pelican: {
     name: 'Pelican', cost: 230, hp: 240, range: 118, trait: 'water', role: 'Water cannon', blurb: 'Soaks worms and pushes them back. Wet worms conduct.',
-    w: [{ k: 'proj', shot: 'water', dmg: 10, cd: 1.05, range: 118, speed: 360, splash: 24, el: 'water', ep: 3.5, kb: 9 }],
+    w: [{ k: 'proj', shot: 'water', dmg: 12, cd: 1.05, range: 118, speed: 360, splash: 24, el: 'water', ep: 3.5, kb: 9 }],
     up: [
       { n: 'Full Pouch', d: 'Bigger splashes.', c: 140, f: (s) => { w(s).dmg += 7; w(s).splash += 10; } },
       { n: 'Pressure Washer', d: 'Pushes much harder.', c: 200, f: (s) => { w(s).kb += 12; w(s).cd *= 0.84; s.range += 14; } },
@@ -240,23 +242,23 @@ export const BIRDS = {
     mega: { n: 'Treasuresaurus Rex', d: 'Rich. Extinct. Unbothered.', c: 5600, f: (s) => { s.income += 320; s.bonus += 0.5; w(s).dmg = 260; w(s).steal = 22; w(s).n = 7; w(s).spread = 14; w(s).pierce = 4; w(s).cd = 0.5; s.range = 230; s.hp += 2200; } },
   },
   parrot: {
-    name: 'Parrot', cost: 250, hp: 170, range: 110, trait: 'echo', role: 'Copycat', blurb: 'Copies the attack of the closest bird.', copy: 0.25, reach: 130,
+    name: 'Parrot', cost: 250, hp: 170, range: 110, trait: 'echo', role: 'Copycat', blurb: 'Copies the attack of the closest bird.', copy: 0.14, reach: 130,
     w: [{ k: 'proj', shot: 'word', dmg: 13, cd: 0.9, range: 110, speed: 260, pierce: 1 }],
     up: [
-      { n: 'Good Listener', d: 'Copies better.', c: 170, f: (s) => { s.copy += 0.1; } },
+      { n: 'Good Listener', d: 'Copies better.', c: 170, f: (s) => { s.copy += 0.07; } },
       { n: 'Loud Mouth', d: 'Its own insults hurt too.', c: 200, f: (s) => { w(s).dmg += 10; w(s).splash = 18; s.range += 10; } },
     ],
     A: [
       { n: 'Echo', d: 'Copied attacks come 30% faster.', c: 460, f: (s) => { s.echo = 0.7; s.hp += 60; } },
-      { n: 'Hype Bird', d: 'The bird it copies hits 25% harder.', c: 1050, f: (s) => { s.copy += 0.15; s.hype = 0.25; s.hp += 90; } },
-      { n: 'Parrotsaurolophus', d: 'Says it louder. And louder.', c: 2750, f: (s) => { s.copy += 0.5; s.echo = 0.5; s.hype = 0.4; s.reach = 190; s.hp += 850; } },
+      { n: 'Hype Bird', d: 'The bird it copies hits 25% harder.', c: 1050, f: (s) => { s.copy += 0.1; s.hype = 0.25; s.hp += 90; } },
+      { n: 'Parrotsaurolophus', d: 'Says it louder. And louder.', c: 2750, f: (s) => { s.copy += 0.35; s.echo = 0.5; s.hype = 0.4; s.reach = 190; s.hp += 850; } },
     ],
     B: [
       { n: 'Trash Talk', d: 'Insults so bad that worms stop and cry.', c: 410, f: (s) => { w(s).dmg += 9; w(s).stun = 0.7; w(s).cd *= 0.85; s.hp += 60; } },
       { n: 'Bad Words', d: 'Hits a whole group. Cover your ears.', c: 1000, f: (s) => { w(s).dmg += 18; w(s).splash = 36; w(s).n = 2; w(s).spread = 24; s.range += 20; s.hp += 90; } },
-      { n: 'Sassysaurolophus', d: 'Has an opinion about your face.', c: 2700, f: (s) => { w(s).dmg *= 2.4; w(s).n = 4; w(s).stun = 1; w(s).cd = 0.6; w(s).conf = 1; s.copy += 0.2; s.range += 35; s.hp += 850; } },
+      { n: 'Sassysaurolophus', d: 'Has an opinion about your face.', c: 2700, f: (s) => { w(s).dmg *= 2.4; w(s).n = 4; w(s).stun = 1; w(s).cd = 0.6; w(s).conf = 1; s.copy += 0.12; s.range += 35; s.hp += 850; } },
     ],
-    mega: { n: 'The Echo Chamber', d: 'Says it louder. And louder. And louder.', c: 5600, f: (s) => { s.copy += 1; s.echo = 0.35; s.hype = 0.6; s.reach = 260; w(s).dmg *= 2.5; w(s).splash = 60; w(s).n = 6; w(s).spread = 22; s.range = 220; s.hp += 2400; } },
+    mega: { n: 'The Echo Chamber', d: 'Says it louder. And louder. And louder.', c: 5600, f: (s) => { s.copy += 0.8; s.echo = 0.35; s.hype = 0.6; s.reach = 260; w(s).dmg *= 2.5; w(s).splash = 60; w(s).n = 6; w(s).spread = 22; s.range = 220; s.hp += 2400; } },
   },
 };
 export const BIRD_IDS = Object.keys(BIRDS);
@@ -276,19 +278,19 @@ export const NEST_UP = [
 // bite per bcd seconds, stay = seconds it chews one bird before moving on, aggro = how far it
 // leaves the path for a bird, mouth = room it takes around a bird (10 per bird)
 export const WORMS = {
-  wiggler: { name: 'Wiggler', cost: 25, hp: 110, spd: 41, r: 9, bite: 4, bcd: 0.7, nest: 4, armor: 0, aggro: 100, stay: 6, mouth: 1, role: 'Cheap and hungry', blurb: 'Your basic worm. Send a lot.' },
-  inchworm: { name: 'Inchworm', cost: 45, hp: 80, spd: 86, r: 7.5, bite: 5, bcd: 0.55, nest: 8, armor: 0, aggro: 62, stay: 1.6, mouth: 1, role: 'Runner', blurb: 'Very fast. Heads for the nest.' },
-  gummy: { name: 'Gummy Worm', cost: 70, hp: 230, spd: 38, r: 10, bite: 7, bcd: 0.75, nest: 6, armor: 0, aggro: 100, stay: 6, mouth: 1, split: 3, role: 'Splits in 3', blurb: 'Pop it and three little ones crawl out.' },
-  gummini: { name: 'Gummini', cost: 8, hp: 50, spd: 52, r: 6, bite: 3, bcd: 0.6, nest: 2, armor: 0, aggro: 90, stay: 4, mouth: 1, hidden: 1 },
-  earworm: { name: 'Earworm', cost: 110, hp: 260, spd: 37, r: 10, bite: 5, bcd: 0.9, nest: 4, armor: 0, aggro: 80, stay: 5, mouth: 1, song: 112, support: 1, role: 'Slows birds', blurb: 'Its song gets stuck in their heads. Birds attack 30% slower.' },
-  doc: { name: 'Doc Worm', cost: 130, hp: 250, spd: 38, r: 10, bite: 0, bcd: 1, nest: 2, armor: 0, aggro: 0, stay: 0, mouth: 1, heal: 9, healPct: 0.03, healR: 105, support: 1, role: 'Healer', blurb: 'Heals the worms around it.' },
-  hookworm: { name: 'Hookworm', cost: 190, hp: 110, spd: 36, r: 10, bite: 12, bcd: 1.5, nest: 14, armor: 0, aggro: 150, stay: 6, mouth: 0, ranged: 1, role: 'Long range', blurb: 'Throws its hook at birds that think they are safe.' },
-  nightcrawler: { name: 'Nightcrawler', cost: 160, hp: 260, spd: 50, r: 10, bite: 16, bcd: 0.65, nest: 11, armor: 0, aggro: 105, stay: 6, mouth: 1, sneak: 1, role: 'Sneaky', blurb: 'Birds cannot see it until it bites. Owls can.' },
-  silkworm: { name: 'Silkworm', cost: 180, hp: 330, spd: 36, r: 11, bite: 5, bcd: 0.9, nest: 4, armor: 0, aggro: 70, stay: 4, mouth: 1, silk: 34, silkPct: 0.14, silkR: 110, support: 1, role: 'Gives shields', blurb: 'Wraps the worms around it in silk armor.' },
-  tapeworm: { name: 'Tapeworm', cost: 220, hp: 480, spd: 44, r: 9, bite: 16, bcd: 0.6, nest: 8, armor: 1, aggro: 110, stay: 8, mouth: 1, tape: 1, drain: 0.6, role: 'Rides big worms', blurb: 'Jumps on a big worm as extra armor. Alone it drains birds.' },
-  boomworm: { name: 'Boom Worm', cost: 250, hp: 240, spd: 58, r: 11, bite: 0, bcd: 1, nest: 120, armor: 0, aggro: 120, stay: 1, mouth: 1, boom: 170, boomR: 78, role: 'Explodes', blurb: 'Runs at a bird and goes off like New Year.' },
-  giga: { name: 'Giga Worm', cost: 900, hp: 2700, spd: 27, r: 26, bite: 62, bcd: 0.9, nest: 60, armor: 5, aggro: 125, stay: 9, mouth: 4, big: 1, role: 'Armored boss', blurb: 'Huge, armored and very hungry.' },
-  sandworm: { name: 'Sandworm', cost: 3400, hp: 7000, spd: 62, r: 40, bite: 95, bcd: 0.5, nest: 45, armor: 8, aggro: 0, stay: 0, mouth: 0, big: 1, free: 1, role: 'You drive it', blurb: 'Bursts out of the ground. Drag your finger to steer it.' },
+  wiggler: { name: 'Wiggler', cost: 15, hp: 90, spd: 41, r: 9, bite: 1.7, bcd: 0.7, nest: 2.2, armor: 0, aggro: 100, stay: 6, mouth: 1, role: 'Cheap and hungry', blurb: 'Your basic worm. Send a lot.' },
+  inchworm: { name: 'Inchworm', cost: 28, hp: 70, spd: 86, r: 7.5, bite: 2.4, bcd: 0.55, nest: 4, armor: 0, aggro: 62, stay: 1.6, mouth: 1, role: 'Runner', blurb: 'Very fast. Heads for the nest.' },
+  gummy: { name: 'Gummy Worm', cost: 42, hp: 190, spd: 38, r: 10, bite: 3, bcd: 0.75, nest: 3, armor: 0, aggro: 100, stay: 6, mouth: 1, split: 3, role: 'Splits in 3', blurb: 'Pop it and three little ones crawl out.' },
+  gummini: { name: 'Gummini', cost: 5, hp: 42, spd: 52, r: 6, bite: 1.3, bcd: 0.6, nest: 1, armor: 0, aggro: 90, stay: 4, mouth: 1, hidden: 1 },
+  earworm: { name: 'Earworm', cost: 75, hp: 230, spd: 37, r: 10, bite: 2, bcd: 0.9, nest: 2, armor: 0, aggro: 80, stay: 5, mouth: 1, song: 112, support: 1, role: 'Slows birds', blurb: 'Its song gets stuck in their heads. Birds attack 30% slower.' },
+  doc: { name: 'Doc Worm', cost: 85, hp: 220, spd: 38, r: 10, bite: 0, bcd: 1, nest: 1, armor: 0, aggro: 0, stay: 0, mouth: 1, heal: 9, healPct: 0.03, healR: 105, support: 1, role: 'Healer', blurb: 'Heals the worms around it.' },
+  hookworm: { name: 'Hookworm', cost: 125, hp: 105, spd: 36, r: 10, bite: 5, bcd: 1.5, nest: 6, armor: 0, aggro: 150, stay: 6, mouth: 0, ranged: 1, role: 'Long range', blurb: 'Throws its hook at birds that think they are safe.' },
+  nightcrawler: { name: 'Nightcrawler', cost: 100, hp: 225, spd: 50, r: 10, bite: 6.5, bcd: 0.65, nest: 5, armor: 0, aggro: 105, stay: 6, mouth: 1, sneak: 1, role: 'Sneaky', blurb: 'Birds cannot see it until it bites. Owls can.' },
+  silkworm: { name: 'Silkworm', cost: 115, hp: 280, spd: 36, r: 11, bite: 2, bcd: 0.9, nest: 2, armor: 0, aggro: 70, stay: 4, mouth: 1, silk: 40, silkPct: 0.14, silkR: 110, support: 1, role: 'Gives shields', blurb: 'Wraps the worms around it in silk armor.' },
+  tapeworm: { name: 'Tapeworm', cost: 140, hp: 400, spd: 44, r: 9, bite: 6.5, bcd: 0.6, nest: 4, armor: 1, aggro: 110, stay: 8, mouth: 1, tape: 1, drain: 0.6, role: 'Rides big worms', blurb: 'Jumps on a big worm as extra armor. Alone it drains birds.' },
+  boomworm: { name: 'Boom Worm', cost: 160, hp: 200, spd: 58, r: 11, bite: 0, bcd: 1, nest: 80, armor: 0, aggro: 120, stay: 1, mouth: 1, boom: 110, boomR: 78, role: 'Explodes', blurb: 'Runs at a bird and goes off like New Year.' },
+  giga: { name: 'Giga Worm', cost: 900, hp: 4000, spd: 27, r: 26, bite: 40, bcd: 0.9, nest: 36, armor: 5, aggro: 125, stay: 9, mouth: 4, big: 1, role: 'Armored boss', blurb: 'Huge, armored and very hungry.' },
+  sandworm: { name: 'Sandworm', cost: 3400, hp: 9000, spd: 62, r: 40, bite: 45, bcd: 0.5, nest: 30, armor: 8, aggro: 0, stay: 0, mouth: 0, big: 1, free: 1, role: 'You drive it', blurb: 'Bursts out of the ground. Drag your finger to steer it.' },
 };
 export const WORM_IDS = Object.keys(WORMS).filter((k) => !WORMS[k].hidden);
 export const MUTATIONS = {
