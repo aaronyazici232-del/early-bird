@@ -68,7 +68,12 @@ class App {
     this.match = match; const v = this.view; Object.assign(v, { me: match.me, side: match.side(), sel: 0, ghost: null, lane: 0, showLanes: match.side() === 'worms', aim: null, steer: null, tips: null, pairs: null, sic: 0 });
     this.board.setMap(match.map); $('match').classList.remove('hide'); this.go('match'); this.hud.start(match); audio.music('calm'); this.lock();
   }
-  endMatch() { this.hud.stop(); $('match').classList.add('hide'); this.match = null; this.unlock(); }
+  // a solo game survives a locked phone, a closed tab or a full memory
+  keep() { const m = this.match; if (!m || m.online || m.sim.st.over || m.tick < 200) return; try { localStorage.setItem('earlybird.game', JSON.stringify({ build: window.EB_BUILD, at: Date.now(), last: this.lastLocal, o: { map: m.map, len: m.len, seed: m.seed, players: m.players, me: m.me }, tick: m.tick, json: m.sim.json() })); } catch {} }
+  kept() { try { const k = JSON.parse(localStorage.getItem('earlybird.game')); return k && k.build === window.EB_BUILD && Date.now() - k.at < 864e5 && MAPS[k.o.map] ? k : null; } catch { return null; } }
+  forget() { try { localStorage.removeItem('earlybird.game'); } catch {} }
+  resume() { const k = this.kept(); if (!k) return this.go('title'); this.lastLocal = k.last; const m = new Match(this, { online: false, ...k.o }); this.begin(m); m.restore({ turn: k.tick / 2, json: k.json }); this.pause(true); this.hud.paused(); }
+  endMatch() { if (!this.match?.online) this.forget(); this.hud.stop(); $('match').classList.add('hide'); this.match = null; this.unlock(); }
   leave() { const on = this.online; this.endMatch(); if (on || this.net) { this.net?.leave(); this.net = null; } audio.music('menu'); this.go('title'); }
   results() { const m = this.match; if (!m) return; const st = m.sim.st, r = { online: m.online, me: m.me, winner: st.over, why: st.why, map: m.map, len: m.len, time: st.tick / TPS, nest: st.nest.hp / st.nest.mx, land: st.land, players: m.players.map((p, i) => ({ name: p.name, side: p.side, color: p.color, bot: p.bot, stats: st.P[i].st })) }; this.endMatch(); this.go('results', r); }
   rematch(swap) { const l = this.lastLocal; if (l) this.startLocal({ ...l, side: swap ? (l.side === 'birds' ? 'worms' : 'birds') : l.side, seed: undefined }); }
@@ -105,7 +110,8 @@ class App {
     turn(); addEventListener('resize', turn); addEventListener('orientationchange', () => { turn(); setTimeout(turn, 400); });
     // the back swipe (Samsung) and the edge swipe (iPhone) must never throw anybody out of a match
     addEventListener('pointerup', () => { if (!history.state?.eb) try { history.pushState({ eb: 1 }, ''); } catch {} }); addEventListener('popstate', () => { try { history.pushState({ eb: 1 }, ''); } catch {} if (this.match) this.hud.back(); else this.menus.back(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.match) this.lock(); if (!document.hidden && !this.match && !this.net) window.EB_CHECK?.(); if (document.hidden && this.match && !this.match.online) this.pause(true), this.hud.paused?.(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && this.match) this.lock(); if (!document.hidden && !this.match && !this.net) window.EB_CHECK?.(); if (document.hidden && this.match && !this.match.online) { this.pause(true); this.hud.paused(); this.keep(); } });
+    addEventListener('pagehide', () => this.keep()); addEventListener('beforeunload', (e) => { if (this.match && !this.match.sim.st.over) { this.keep(); e.preventDefault(); e.returnValue = ''; } });
     const code = /^#([A-HJ-NP-Z2-9]{5})$/i.exec(location.hash)?.[1]; (document.fonts?.load ? Promise.race([document.fonts.load('20px "Lilita One"'), new Promise((r) => setTimeout(r, 1500))]) : Promise.resolve()).finally(() => { if (code && ONLINE) this.go('join', { code: code.toUpperCase() }); else this.go('title'); document.getElementById('boot')?.remove(); audio.music('menu'); requestAnimationFrame((t) => this.frame(t)); });
   }
 }

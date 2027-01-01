@@ -26,7 +26,7 @@ export function geo(id) {
     }
   }
   const avg = sum / g.lanes.length;
-  g.spd = g.map.spd || 0.5 + (0.5 * avg) / 1576;
+  g.spd = (g.map.spd || 0.5 + (0.5 * avg) / 1576) * (R.mapSpeed[id] || 1);
   return (GEO[id] = g);
 }
 export function pathDist(g, x, y) {
@@ -39,14 +39,14 @@ function fresh(cfg) {
   const len = clamp(+cfg.len || 8, 2, 30), nb = cfg.players.filter((p) => p.side === 'birds').length || 1, nw = cfg.players.filter((p) => p.side === 'worms').length || 1;
   const F = 1 + R.teamScale * (Math.max(nb, nw) - 1), pace = clamp(8 / len, 0.7, 1.7);
   const st = {
-    v: 1, map: cfg.map, seed: cfg.seed | 0, rng: (cfg.seed | 0) ^ 0x5bd1e995, tick: 0, nid: 1, len: T(len * 60), F, pace, wp: 1 + (pace - 1) * R.wormPace, ot: 0, over: '', why: '', endT: 0,
+    v: 1, map: cfg.map, seed: cfg.seed | 0, rng: (cfg.seed | 0) ^ 0x5bd1e995, tick: 0, nid: 1, len: T(len * 60), F, pace, wp: 1 + (pace - 1) * R.wormPace, gang: 1 + R.gang * (nw - 1), ot: 0, over: '', why: '', endT: 0,
     nest: { hp: 0, mx: 0, lvl: 0, cd: 0, at: -99, lx: 0, ly: -1 }, land: 0, loan: 0, brokeT: 0, rain: 0, rains: 0, nextRain: T(R.rainEvery),
     P: [], B: [], Wm: [], S: [], Z: [], duo: [], strikes: [],
   };
   const g = geo(cfg.map);
   st.nest.hp = st.nest.mx = Math.round(R.nestHp * F * (g.map.nestHp || 1));
   for (const p of cfg.players) {
-    const share = F / (p.side === 'birds' ? nb : nw), hc = p.bot ? R.handicap[clamp(p.level | 0, 0, 3)] : 1;
+    const mates = p.side === 'birds' ? nb : nw, share = (F / mates) * (1 + R.crew * Math.max(0, mates * 2 - nb - nw)), hc = p.bot ? R.handicap[clamp(p.level | 0, 0, 3)] : 1;
     st.P.push({ side: p.side, name: String(p.name || '').slice(0, 14), color: p.color | 0, bot: p.bot ? 1 : 0, level: p.level | 0, sh: share, hc, cash: Math.round((p.side === 'birds' ? R.startBirds : R.startWorms) * share * hc), cd: {}, mut: { skin: 0, teeth: 0, slime: 0 }, rush: 0, q: [], out: [], sicB: 0, sicT: 0, st: { earned: 0, spent: 0, kills: 0, dmg: 0, eaten: 0, sent: 0, combo: 0, heal: 0, big: 0, stolen: 0 } });
   }
   return st;
@@ -58,6 +58,7 @@ function wellFormed(c) {
   if (typeof c !== 'object' || typeof c.k !== 'string') return false;
   for (const f of ['n', 'l', 'x', 'y', 'to']) if (c[f] !== undefined && !num(c[f])) return false;
   for (const f of ['t', 'p']) if (c[f] !== undefined && typeof c[f] !== 'string') return false;
+  if (c.s !== undefined && c.s !== null && !num(c.s)) return false;
   return c.v === undefined || typeof c.v === 'boolean' || num(c.v);
 }
 
@@ -233,7 +234,7 @@ export class Sim {
   // ---------------------------------------------------------------- worms: birth, pain, death
   spawn(pi, t, ln, f, x, y, s) {
     const st = this.st, Q = WORMS[t], p = st.P[pi], L = this.g.lanes[ln], m = p.mut, has = (id) => (f >> BARRAGE.findIndex((b) => b.id === id)) & 1;
-    let hp = Q.hp * (1 + 0.2 * m.skin) * (0.85 + 0.75 * this.prog + R.tough * this.prog * this.prog); if (f && has('house')) hp *= 1.25;
+    let hp = Q.hp * (1 + 0.2 * m.skin) * (0.85 + 0.75 * this.prog + R.tough * this.prog * this.prog) * st.gang; if (f && has('house')) hp *= 1.25;
     let sp = Q.spd * (1 + 0.08 * m.slime) * (0.95 + rand(st) * 0.1); if (f && has('conga')) sp *= 1.2;
     const w = { id: st.nid++, o: pi, t, l: ln, s: s ?? 0, off: (rand(st) - 0.5) * (PATH_W - Math.min(30, Q.r * 2)) * 0.8, x: x ?? L.X[0], y: y ?? L.Y[0], dx: 0, dy: 0, hp, mx: hp, sh: 0, sp, bi: 1 + 0.16 * m.teeth, m: PATH, b: 0, slot: 0, stay: 0, skip: [], ag: st.tick + 10, bt: 0, ab: st.tick + 20, e: [0, 0, 0, 0, 0, 0], bd: 0, pd: 0, frz: 0, stn: 0, cnf: 0, slo: 0, wk: 0, stp: 0, mk: 0, rev: 0, rage: 0, bur: 0, rx: 0, cp: 0, wait: 0, ride: 0, rid: 0, f: 0 };
     if (f) {

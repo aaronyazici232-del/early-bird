@@ -4,7 +4,9 @@ import { shape, ell, loop, tube, line, at, rnd, alpha, INK, TAU } from './kit.js
 import { duo, sunrise } from './logo.js';
 import { ART, WORM_ART } from './index.js';
 const bust = (g, a, x, y, k, rot, o = {}) => at(g, x, y, rot, k, (q) => { if (o.left) q.scale(-1, 1); a.portrait(q, { tier: 0, spec: -1, mega: false, t: 0, atk: 0, ...o }); });
-function puffs(g, list) { const p = (dx = 0, dy = 0) => (q) => { for (const [x, y, r] of list) { q.moveTo(x + dx + r, y + dy); q.arc(x + dx, y + dy, r, 0, TAU); } }; line(g, p(), 11); g.beginPath(); p()(g); g.fillStyle = '#ffc9a6'; g.fill(); g.save(); g.beginPath(); p()(g); g.clip(); g.beginPath(); p(-4, -10)(g); g.fillStyle = '#fff6e2'; g.fill(); g.restore(); }
+function puffs(g, list) { const p = (dx = 0, dy = 0) => (q) => { for (const [x, y, r] of list) { q.moveTo(x + dx + r, y + dy); q.arc(x + dx, y + dy, r, 0, TAU); } }; line(g, p(), 11); g.beginPath(); p()(g); g.fillStyle = '#ffc9a6'; g.fill(); g.save(); g.beginPath(); p()(g); g.clip(); g.beginPath(); p(-4, -10)(g); g.fillStyle = '#fff6e2'; g.fill(); g.restore(); hull(g, list); }
+// fills the middle of a cloud, so that no gap shows between the puffs on tall screens
+function hull(g, list) { const a = list.slice().sort((p, q) => p[0] - q[0] || p[1] - q[1]), half = (l) => { const h = []; for (const p of l) { while (h.length > 1 && (h.at(-1)[0] - h.at(-2)[0]) * (p[1] - h.at(-2)[1]) - (h.at(-1)[1] - h.at(-2)[1]) * (p[0] - h.at(-2)[0]) <= 0) h.pop(); h.push(p); } return h; }; g.beginPath(); for (const [x, y] of [...half(a), ...half(a.reverse())]) g.lineTo(x, y); g.closePath(); g.fillStyle = '#fff6e2'; g.fill(); }
 function lip(g, x, y, r) { shape(g, loop(x - r * 1.3, y + r * 0.1, x - r, y - r * 0.06, x - r * 0.5, y + r * 0.2, x, y + r * 0.1, x + r * 0.45, y + r * 0.22, x + r, y - r * 0.04, x + r * 1.3, y + r * 0.14, x + r * 1.2, y + r * 0.7, x, y + r * 0.85, x - r * 1.2, y + r * 0.7), '#a56f4b', { w: 6, side: 1, sx: 0, sy: 9, rim: 0.24 }); }
 function nest(g, x, y, s) {
   at(g, x, y, 0, s, (k) => {
