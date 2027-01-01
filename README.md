@@ -1,3 +1,3 @@
 # Early Bird
-
-Birds against worms. A multiplayer tower defense that runs in a phone browser, for iPhone and Android.
+Birds against worms, a multiplayer tower defense for phones. Play it: https://aaronyazici232-del.github.io/early-bird/
+This branch is the finished web page. The source is in the main branch.
